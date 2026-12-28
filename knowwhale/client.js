@@ -98,6 +98,8 @@ window.__ModuleLoader__.load({
       ['followExample', '“那明天呢？”', '“And tomorrow?”'],
       ['speechOffHint', '先在下方选择对话模型，再右键桌宠开启语音唤醒。', 'Choose a chat model below, then right-click the pet to enable voice wake.'],
       ['voiceAnswer', '对话模型', 'Chat model'],
+      ['voiceMemory', '自动召回探索记忆', 'Recall exploration notes'],
+      ['voiceMemoryHint', '每次提问和追问自动将最多 5 条相关记忆的摘要和要点发给对话模型，无需确认。使用云端模型时，片段会上传。', 'Each question or follow-up sends excerpts from up to 5 relevant notes to the chat model without confirmation. Cloud models receive these excerpts online.'],
       ['appleVocabulary', 'Apple 听写提示词', 'Apple Dictation vocabulary'],
       ['hintOptional', '选填', 'Optional'],
       ['localAudio', '录音仅在本机识别', 'On-device recognition'],
@@ -1532,7 +1534,11 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         : catalogStatus.loaded && !catalog.length ? t('modelEmpty') : '');
       const renderVoiceConfig = () => {
         const answer = modelRow('voiceModel', 'voiceAnswer', 'voiceHint', [['off', t('voiceDisabled')]]);
-        if (!state.recognizers) return answer;
+        const memory = h(Toggle, {
+          label: t('voiceMemory'), hint: t('voiceMemoryHint'), checked: settings.voiceMemory !== false,
+          disabled: busy, onChange: value => updateSettings({ voiceMemory: value }),
+        });
+        if (!state.recognizers) return h(React.Fragment, null, answer, memory);
         const wakeRemote = settings.wakeRecognizer?.startsWith('cloud:');
         const followRemote = settings.followupRecognizer?.startsWith('cloud:');
         const mode = wakeRemote ? (followRemote ? 'cloudBoth' : 'cloudWake') : followRemote ? 'cloudFollow' : 'localAudio';
@@ -1561,7 +1567,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
             step(2, 'followStep', t('followExample'),
               recognizerRow('followupRecognizer', 'followupHint'),
               settings.followupRecognizer === 'apple' ? editor('followupAppleHints') : null, setupAtWake ? null : setup),
-            step(3, 'replyStep', null, answer))
+            step(3, 'replyStep', null, answer, memory))
         );
       };
 

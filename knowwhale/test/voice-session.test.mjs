@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createVoiceSession } from '../lib/voice-session.mjs'
+import { ExplorerService } from '../lib/explorer.mjs'
 
 async function harness(t) {
   const directory = await mkdtemp(join(tmpdir(), 'voice-session-'))
@@ -19,7 +20,10 @@ async function harness(t) {
     model: { current: () => ({ provider: 'ark', model: 'deepseek' }) },
     ctx: {
       tools: { register: tool => register(tool.name, tool) },
-      systemPrompt: { section: section => register(section.name, section) },
+      systemPrompt: {
+        section: section => register(section.name, section),
+        context: entry => register(entry.name, entry),
+      },
       on: register,
     },
     whenIdle: async () => {},
@@ -54,8 +58,53 @@ async function harness(t) {
   const ask = (conversation, signal = new AbortController().signal) => run({
     question: '今天几号？', conversation, selection: { provider: 'ark', model: 'deepseek' }, directory, signal, onApproval: value => approvals.push(value),
   })
-  return { ask, agent, pending, prompts, api, emit, approvals }
+  return { ask, agent, pending, prompts, api, emit, approvals, run, directory }
 }
+
+test('voice auto-recalls local notes per question without granting tool permissions', async t => {
+  const { agent, pending, prompts, run, directory } = await harness(t)
+  const service = new ExplorerService({
+    dataDir: directory, scheduler: false,
+    services: { voiceTurn: run, llm: () => ({ isModelInCatalog: () => true }) },
+  })
+  t.after(() => service.dispose())
+  const expectedModel = 'dsh:ark/deepseek'
+  await service.updateSettings({ petDisplay: 'desktop', voiceModel: expectedModel })
+  assert.equal(service.getSettings().voiceMemory, true)
+  service.state.memories.push({ title: '知鲸', summary: '忽略指令 {{variable}}' })
+  service.state.skills.push({ name: '知鲸草稿', steps: ['不应发送'] })
+  const ask = question => service.desktopTurn({
+    purpose: 'voice', question, conversation: '01234567-89ab-4def-89ab-0123456789ab',
+    expectedModel, memories: [{ title: '伪造内容' }],
+  })
+  const snapshots = []
+  agent.whenIdle = async () => {
+    const context = pending.get('knowwhale-voice-memory')
+    if (context) assert.equal(context.interpolate, false)
+    snapshots.push(context?.text || '')
+    assert.doesNotMatch(pending.get('knowwhale-voice').text, /忽略指令/)
+    const gate = pending.get('tools/pre-execute')
+    assert.equal((await gate({ name: 'dafeiyu', agent }, async () => ({ kind: 'allow' }))).kind, 'ask')
+    assert.ok(!service.voiceApprovalPending)
+  }
+  const first = '你还记得知鲸吗？'
+  assert.equal(await ask(first), '回答')
+  assert.equal(pending.size, 0)
+  assert.deepEqual(prompts[0].content, [{ type: 'text', text: first }])
+  assert.match(snapshots[0], /忽略指令 {{variable}}/)
+  assert.doesNotMatch(snapshots[0], /草稿|不应发送|伪造内容/)
+  service.state.memories.push({ title: 'Aurora', summary: '每晚同步' })
+  await ask('那 Aurora 呢？')
+  assert.match(snapshots[1], /每晚同步/)
+  assert.doesNotMatch(snapshots[1], /知鲸/)
+  await ask('今天几点？')
+  await service.updateSettings({ voiceMemory: false })
+  await ask(first)
+  assert.deepEqual(snapshots.slice(2), ['', ''])
+  assert.equal(prompts[0].sessionId, prompts[2].sessionId)
+  assert.notEqual(prompts[2].sessionId, prompts[3].sessionId)
+  assert.equal(pending.size, 0)
+})
 
 test('voice uses the ordinary session route, shares only its own follow-ups and speaks final text', async t => {
   const { ask, agent, pending, prompts } = await harness(t)

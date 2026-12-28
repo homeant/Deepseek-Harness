@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { listDshModels, migrateModels, MODEL_FIELDS, parseModelKey, validSelection, withCatalogTimeout } from './distill-models.mjs'
 import recognition from '../desktop/recognition.cjs'
 import { normalizeHints, transcribeSpeech } from './recognition.mjs'
+import { voiceMemories } from './voice-memory.mjs'
 import { planStory } from '../desktop/planner.mjs'
 import {
   checkFetchUrl,
@@ -53,6 +54,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   petDisplay: 'in-app',
   desktopActivity: 'lively',
   voiceModel: 'off',
+  voiceMemory: true,
   wakeWord: 'DeepSeek',
   wakeAppleHints: Object.freeze([]),
   followupAppleHints: Object.freeze([]),
@@ -141,6 +143,7 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS) {
     desktopModel: validSelection('desktopModel', merged.desktopModel) ? merged.desktopModel : 'off',
     chatterModel: validSelection('chatterModel', merged.chatterModel) ? merged.chatterModel : 'follow',
     voiceModel: validSelection('voiceModel', merged.voiceModel) ? merged.voiceModel : 'off',
+    voiceMemory: typeof merged.voiceMemory === 'boolean' ? merged.voiceMemory : base.voiceMemory,
     wakeWord: recognition.normalizeWakeWord(merged.wakeWord) || base.wakeWord,
     wakeAppleHints: normalizeHints(merged.wakeAppleHints) ?? base.wakeAppleHints,
     followupAppleHints: normalizeHints(merged.followupAppleHints) ?? base.followupAppleHints,
@@ -433,6 +436,7 @@ export class ExplorerService {
       }
       return this.services.voiceTurn({
         question, conversation, selection, personality: settings.personality,
+        memories: settings.voiceMemory ? voiceMemories(question, this.state.memories) : null,
         directory: this.dataDir, signal: requestSignal,
         onApproval: pending => { this.voiceApprovalPending = pending },
       })
@@ -470,6 +474,9 @@ export class ExplorerService {
     await this.ready
     if (!patch || typeof patch !== 'object') throw badRequest('设置内容不完整。')
     if (Object.hasOwn(patch, 'localModels')) throw badRequest('请在 DSH 设置中管理模型。')
+    if (Object.hasOwn(patch, 'voiceMemory') && typeof patch.voiceMemory !== 'boolean') {
+      throw badRequest('请开启或关闭语音自动召回。')
+    }
     if (Object.hasOwn(patch, 'wakeWord') && !recognition.normalizeWakeWord(patch.wakeWord)) {
       throw badRequest('请输入 1 到 24 个字的唤醒词，可用中英文、数字、空格和连字符。')
     }
@@ -520,7 +527,9 @@ export class ExplorerService {
       this.recognitionRequests = new AbortController()
     }
     this.state.settings = next
-    this._log('settings', recognizers.length || hints.length || Object.hasOwn(patch, 'wakeWord') ? '语音识别设置已更新。' : fields.length ? '模型分配已更新。' : '作息设置已更新。')
+    this._log('settings', Object.hasOwn(patch, 'voiceMemory') ? '语音自动召回设置已更新。'
+      : recognizers.length || hints.length || Object.hasOwn(patch, 'wakeWord') ? '语音识别设置已更新。'
+      : fields.length ? '模型分配已更新。' : '作息设置已更新。')
     await this.save()
     await this._syncDesktop()
     return { ...next }
