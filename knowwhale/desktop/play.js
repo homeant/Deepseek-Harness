@@ -1,5 +1,4 @@
-// These are performances, never explorer operations. Only the clip and effect
-// named here can be played, even when a model writes the dialogue.
+// These are performances, never explorer operations. Only the action selects a clip.
 const ACTS = {
   chase: { label: '追小鱼', clip: 'exploring', lines: ['等等我，小尾巴！', '左边一条，右边还有一条！'] },
   bubbles: { label: '吹泡泡', clip: 'thinking', lines: ['咕噜咕噜……', '最大的那颗送你！'] },
@@ -9,6 +8,64 @@ const ACTS = {
   dance: { label: '左右跳舞', clip: 'idle', lines: ['左一步，右一步～', '尾巴也跟着打拍子！'] },
   drift: { label: '乘浪漂游', clip: 'idle', lines: ['小浪花，出发！', '顺着洋流去兜风。'] },
   glow: { label: '寻找萤光', clip: 'exploring', lines: ['是谁把海底点亮啦？', '这里有一盏小小的灯。'] },
+}
+
+const ACT_SECONDS = 10
+const EFFECTS = ['none', 'orb', 'star', 'heart', 'halo']
+
+// Each cue is [second, x, y, tilt, effect]. Leave time for the last particles
+// to fade and the whale to swim back to its starting pose.
+function validMotion(cues) {
+  if (!Array.isArray(cues) || cues.length < 2 || cues.length > 8) return false
+  let previous = 0
+  for (const cue of cues) {
+    if (!Array.isArray(cue) || cue.length !== 5) return false
+    const [at, x, y, tilt, effect] = cue
+    if (![at, x, y, tilt].every(Number.isInteger) || at <= previous || at > ACT_SECONDS - 2
+        || Math.abs(x) > 20 || y < -16 || y > 3 || Math.abs(tilt) > 6 || !EFFECTS.includes(effect)) return false
+    previous = at
+  }
+  return true
+}
+
+function composeMotion(action, random = Math.random) {
+  const pick = items => items[Math.floor(random() * items.length)]
+  const side = pick([-1, 1])
+  const reach = side * (12 + Math.floor(random() * 9))
+  const lift = -10 - Math.floor(random() * 7)
+  const lean = side * (3 + Math.floor(random() * 4))
+  const accent = pick(['star', 'halo', 'heart'])
+  // A sleepy nod, a double take over the map, or a leap with a wind-up.
+  switch (action) {
+    case 'nap':
+      return [[2, 0, 2, lean, 'none'], [4, 0, 3, lean, 'none'],
+        [5, 0, lift, -lean, pick(['orb', 'star'])], [7, 0, -2, 0, 'none']]
+    case 'map':
+      return [[2, Math.round(reach / 2), 1, lean, 'none'], [pick([4, 5]), -side * 6, 2, -lean, 'none'],
+        [7, 0, Math.round(lift / 2), 0, accent]]
+    case 'jump': {
+      const peak = pick([2, 3, 4])
+      return [[peak - 1, 0, 3, -lean, 'none'], [peak, reach, lift, lean, 'star'],
+        [peak + 2, 0, 2, 0, 'none'], [8, -side * 8, lift + 4, -lean, accent]]
+    }
+  }
+
+  // Alternate crests and dips. A dance keeps a steady beat, a current
+  // changes speed, and the fish or glow leads the whale from side to side.
+  const beats = action === 'dance' ? pick([6, 8]) : pick([3, 4, 5])
+  const cues = []
+  for (let i = 0; i < beats; i++) {
+    const at = Math.round((i + 1) * 8 / beats)
+    const direction = i % 2 ? -1 : 1
+    const x = Math.round(reach * direction * (.65 + random() * .35))
+    const y = i % 2 ? pick([0, 2, -3]) : Math.round(lift * (.6 + random() * .4))
+    let effect = i % 2 ? 'none' : accent
+    if (action === 'bubbles') effect = 'orb'
+    if (action === 'drift') effect = pick(['none', 'orb', 'halo'])
+    if (action === 'chase' || action === 'glow') effect = i === beats - 1 ? accent : 'none'
+    cues.push([at, x, y, direction * lean, effect])
+  }
+  return cues
 }
 
 function createPlayDirector({ render, requestPlan, random = Math.random, now = Date.now,
@@ -73,14 +130,15 @@ function createPlayDirector({ render, requestPlan, random = Math.random, now = D
     const speak = speech !== 'silent' && (step || speech === 'chatty' || ++actsSinceLine >= 3)
     const line = speak ? step?.line || act.lines[Math.floor(random() * act.lines.length)] : ''
     if (speak) actsSinceLine = 0
-    present(name, { clip: act.clip, line, ai: !!step })
+    const motion = validMotion(step?.motion) ? step.motion : composeMotion(name, random)
+    present(name, { clip: act.clip, line, ai: !!step, motion })
     // Existing transparent clips all return to their neutral pose at ten seconds.
     timer = schedule(() => {
       if (story.length) {
         present('rest')
         timer = schedule(perform, 1300)
       } else rest()
-    }, 10000)
+    }, ACT_SECONDS * 1000)
   }
 
   function update(next) {
@@ -134,4 +192,4 @@ function createPlayDirector({ render, requestPlan, random = Math.random, now = D
   return { update, carry, release }
 }
 
-if (typeof module !== 'undefined') module.exports = { ACTS, createPlayDirector }
+if (typeof module !== 'undefined') module.exports = { ACTS, ACT_SECONDS, EFFECTS, validMotion, composeMotion, createPlayDirector }

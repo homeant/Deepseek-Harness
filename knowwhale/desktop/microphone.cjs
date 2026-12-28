@@ -40,6 +40,7 @@ async function open(id) {
     node.port.onmessage = event => {
       if (active !== session) return
       if (event.data === 'started') ipcRenderer.send('pet-mic', id, 'started')
+      else if (event.data.wakeCheck) ipcRenderer.send('pet-mic', id, 'wake-check', event.data.wakeCheck)
       else ipcRenderer.send('pet-mic', id, 'audio', event.data)
     }
     context.createMediaStreamSource(stream).connect(node).connect(context.destination)
@@ -50,11 +51,12 @@ async function open(id) {
   }
 }
 
-ipcRenderer.on('pet-voice', (_event, { id, phase }) => {
+ipcRenderer.on('pet-voice', (_event, { id, phase, appleWake }) => {
   if (phase === 'starting') void open(id)
   else if (phase === 'off') close()
   else if (active?.id === id && phase !== 'hearing') {
-    active.node?.port.postMessage(['listening', 'standby'].includes(phase) ? 'listen' : 'pause')
+    const listening = ['listening', 'standby'].includes(phase)
+    active.node?.port.postMessage(appleWake ? 'apple-wake' : listening ? 'listen' : 'pause')
   }
 })
 window.addEventListener('pagehide', close)

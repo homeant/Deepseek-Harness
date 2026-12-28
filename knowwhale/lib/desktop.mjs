@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import { legacyDesktop, migrateDirectory } from './migration.mjs'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 
@@ -48,7 +49,7 @@ function binaryInside(candidate) {
 export function resolveElectronBinary(explicitPath) {
   if (explicitPath) return binaryInside(explicitPath)
   const candidates = []
-  if (process.env.DAFEIYU_ELECTRON_PATH) candidates.push(process.env.DAFEIYU_ELECTRON_PATH)
+  if (process.env.KNOWWHALE_ELECTRON_PATH) candidates.push(process.env.KNOWWHALE_ELECTRON_PATH)
   const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
   const runtime = path.join(dshHome, 'electron')
   if (process.platform === 'darwin') candidates.push(path.join(runtime, 'Electron.app', 'Contents', 'MacOS', 'Electron'), runtime)
@@ -61,7 +62,7 @@ export function resolveElectronBinary(explicitPath) {
   return null
 }
 
-const MISSING_RUNTIME = '未找到可用的 Electron 运行时（通常位于 ~/.dsh/electron）。请先安装 dsh-pet 的 Electron 运行时，或设置 DAFEIYU_ELECTRON_PATH 后重试。'
+const MISSING_RUNTIME = '未找到可用的 Electron 运行时（通常位于 ~/.dsh/electron）。请先安装 dsh-pet 的 Electron 运行时，或设置 KNOWWHALE_ELECTRON_PATH 后重试。'
 
 export class DesktopPetManager {
   /**
@@ -72,7 +73,11 @@ export class DesktopPetManager {
     this.desktopAppDir = options.desktopAppDir || path.join(this.pluginRoot, 'desktop')
     this.getEndpoint = options.getEndpoint
     this.explicitElectronPath = options.electronPath || ''
-    this.userDataDir = options.userDataDir || path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'dafeiyu-desktop-pet')
+    const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+    const previous = path.join(home, legacyDesktop)
+    this.userDataDir = options.userDataDir && options.userDataDir !== previous
+      ? options.userDataDir : path.join(home, 'knowwhale-desktop-pet')
+    this.previousDir = this.userDataDir === path.join(home, 'knowwhale-desktop-pet') ? previous : null
     this.logger = options.logger ?? null
     this.token = randomBytes(24).toString('hex')
     this.child = null
@@ -103,7 +108,11 @@ export class DesktopPetManager {
   async setEnabled(enabled) {
     this.enabled = Boolean(enabled)
     if (this.enabled) {
-      if (!this.child) this._start()
+      if (this.previousDir) {
+        await migrateDirectory(this.previousDir, this.userDataDir)
+        this.previousDir = null
+      }
+      if (this.enabled && !this.child) this._start()
     } else {
       await this._stopChild()
       this.error = ''
@@ -134,7 +143,7 @@ export class DesktopPetManager {
     }
     let stateUrl
     try {
-      const url = new URL('/api/dafeiyu-desktop/state', origin)
+      const url = new URL('/api/knowwhale-desktop/state', origin)
       url.searchParams.set('token', this.token)
       stateUrl = url.toString()
     } catch {
@@ -144,10 +153,10 @@ export class DesktopPetManager {
     }
     const env = { ...process.env }
     delete env.ELECTRON_RUN_AS_NODE
-    env.DAFEIYU_DESKTOP_STATE_URL = stateUrl
-    env.DAFEIYU_DESKTOP_PARENT_PID = String(process.pid)
-    env.DAFEIYU_DESKTOP_USER_DATA = this.userDataDir
-    env.DAFEIYU_DESKTOP_APP_DIR = this.desktopAppDir
+    env.KNOWWHALE_DESKTOP_STATE_URL = stateUrl
+    env.KNOWWHALE_DESKTOP_PARENT_PID = String(process.pid)
+    env.KNOWWHALE_DESKTOP_USER_DATA = this.userDataDir
+    env.KNOWWHALE_DESKTOP_APP_DIR = this.desktopAppDir
     this.tail = ''
     this.error = ''
     this.stopping = false

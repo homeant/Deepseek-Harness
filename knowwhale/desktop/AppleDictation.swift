@@ -1,5 +1,5 @@
 // The desktop sends a single 16 kHz mono PCM16 utterance on stdin.
-// Use only the installed Mandarin model. Never request a microphone or assets.
+// Only use installed dictation models. Never request a microphone or assets.
 import AVFoundation
 import Foundation
 import Speech
@@ -7,8 +7,13 @@ import Speech
 @main
 struct AppleDictation {
     static func main() async {
-        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: "zh_CN")),
-              await DictationTranscriber.installedLocales.contains(locale) else { exit(2) }
+        let englishWake = CommandLine.arguments.contains("--english-wake")
+        let language = Locale(identifier: englishWake ? "en_US" : "zh_CN")
+        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: language),
+              await DictationTranscriber.installedLocales.contains(locale) else {
+            if englishWake { return }
+            exit(2)
+        }
         if CommandLine.arguments.contains("--check") { return }
         do {
             let input = FileHandle.standardInput.readDataToEndOfFile()

@@ -9,7 +9,7 @@ const script = new vm.Script(readFileSync(new URL('../client.js', import.meta.ur
 // Load the real main panel's injected actions without mounting the desktop or
 // touching the user's DSH profile.
 function fixture(overrides = {}) {
-  let inspect
+  let inspect, inspectOutput
   const calls = []
   const pkg = { name: bundle, official: true, availability: 'installation', enabled: false, ...overrides }
   const apply = (...args) => {
@@ -29,11 +29,11 @@ function fixture(overrides = {}) {
     effect: f => f(),
     locale: { register() {}, bind: () => key => key },
     slots: { inject: (_, f) => f(), register: opts => {
-      if (opts.name === 'main') inspect = opts.inject().speechSetup
+      if (opts.name === 'main') ({ speechSetup: inspect, outputSetup: inspectOutput } = opts.inject())
     } },
   }
   script.runInNewContext({ window: { __ModuleLoader__: { load: ({ factory }) => factory(() => ({})).apply(ctx) } } })
-  return { inspect, remote, manager, pkg, calls }
+  return { inspect, inspectOutput, remote, manager, pkg, calls }
 }
 
 test('an installed but inactive voice bundle starts only after an explicit Start click', async () => {
@@ -100,4 +100,14 @@ test('SenseVoice preparation reports progress, offers retry, and reuses standby 
   preparation.phase = 'unprepared'
   assert.equal((await inspect('model')).status, 'manage')
   assert.deepEqual(calls, ['sensevoice-local', 'sensevoice-local'])
+})
+
+test('output setup only enables the official Read Aloud bundle on an explicit click', async () => {
+  const name = '@deepseek-ai/dsh-read-aloud-bundle'
+  const { inspectOutput, inspect, calls } = fixture({ name })
+  assert.equal((await inspectOutput()).status, 'start')
+  assert.equal((await inspect('start')).status, 'manage')
+  assert.deepEqual(calls, [])
+  assert.equal((await inspectOutput('start')).status, 'starting')
+  assert.deepEqual(calls, [['enable', name, true]])
 })

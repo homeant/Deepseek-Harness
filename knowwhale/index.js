@@ -5,13 +5,15 @@ import { timingSafeEqual } from 'node:crypto'
 import { ExplorerError, ExplorerService } from './lib/explorer.mjs'
 import { readPetAsset } from './lib/assets.mjs'
 import { availableRecognizers, verifyApple } from './lib/recognition.mjs'
+import { ttsProviders } from './lib/tts-providers.mjs'
+import { previewLine } from './lib/synthesis.mjs'
 import { createVoiceSession } from './lib/voice-session.mjs'
 import { DesktopPetManager } from './lib/desktop.mjs'
 
 export const name = 'knowwhale'
 export const inject = ['webServer', 'tools']
 
-const API_PREFIX = '/api/dafeiyu-explorer'
+const API_PREFIX = '/api/knowwhale'
 const JSON_LIMIT = 32 * 1024
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
 const { version: pluginVersion } = createRequire(import.meta.url)('./package.json')
@@ -33,7 +35,7 @@ function publicSettings({ personality, wakeWord, wakeAppleHints, followupAppleHi
 
 export function makeTool(service) {
   return {
-    name: 'dafeiyu',
+    name,
     description: [
       '知鲸（KnowWhale）在用户授权的目录里只读探索，把见闻蒸馏成记忆或技能草稿。',
       'Actions:',
@@ -152,12 +154,12 @@ function sameOriginRequest(req) {
   return true
 }
 
-async function readJsonBody(req) {
+async function readJsonBody(req, limit = JSON_LIMIT) {
   const type = String(req.headers['content-type'] || '').toLowerCase()
   if (!type.startsWith('application/json')) {
     throw new ExplorerError('请求需要 application/json。', 'BAD_REQUEST')
   }
-  const body = await readBody(req, JSON_LIMIT)
+  const body = await readBody(req, limit)
   try {
     const parsed = JSON.parse(body.toString('utf8'))
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
@@ -226,6 +228,10 @@ function makeHttpHandler(service, logger) {
         res.end(data)
         return
       }
+      if (req.method === 'POST' && suffix === '/voice-upload') {
+        await service.configureOutput('uploadVoice', await readJsonBody(req, 2 * 1024 * 1024))
+        return sendJson(res, 200, { ok: true })
+      }
       if (req.method !== 'POST' || suffix !== '/action') {
         res.setHeader('Allow', 'GET, POST')
         sendJson(res, 404, { ok: false, error: '没有这个接口。' })
@@ -249,6 +255,19 @@ function makeHttpHandler(service, logger) {
         case 'modelCatalog':
           result = await service.modelCatalog()
           break
+        case 'outputProviders':
+        case 'listOutputs':
+        case 'addOutput':
+        case 'removeOutput':
+          result = await service.configureOutput(body.action, body)
+          break
+        case 'previewOutput': {
+          const controller = new AbortController()
+          res.once('close', () => controller.abort())
+          await service.speakOutput(body.expectedOutput, previewLine, controller.signal)
+          result = {}
+          break
+        }
         case 'updateSettings':
           result = { settings: await service.updateSettings(body.settings || {}, body.confirmedSpeech) }
           break
@@ -298,7 +317,7 @@ export function makeDesktopStateHandler(service, desktop) {
         return
       }
       const pet = await service.getPetSnapshot()
-      const { wakeWord, wakeAppleHints, followupAppleHints } = service.getSettings()
+      const { wakeWord, wakeAppleHints, followupAppleHints, speechOutput } = service.getSettings()
       sendJson(res, 200, {
         ok: true,
         state: pet.state,
@@ -306,6 +325,11 @@ export function makeDesktopStateHandler(service, desktop) {
         desktopActivity: pet.desktopActivity,
         desktopModel: pet.desktopModel,
         voiceModel: pet.voiceModel,
+        speechOutput,
+        outputModels: service.outputModels().map(({ id, name, address, remote, ready, voices }) => ({
+          id, name, ready, remote: Boolean(remote), host: address ? new URL(address).host : undefined,
+          voices: voices.map(({ id, label }) => ({ id, label })),
+        })),
         wakeWord,
         wakeAppleHints: pet.wakeRecognizer === 'apple' ? wakeAppleHints : undefined,
         followupAppleHints: pet.followupRecognizer === 'apple' ? followupAppleHints : undefined,
@@ -339,6 +363,8 @@ export function apply(ctx, config = {}) {
     desktop,
     services: {
       voiceTurn: createVoiceSession(ctx),
+      ttsProviders: ttsProviders(ctx),
+      synthesisRegistry: () => ctx.get('textToSpeech'),
       speechRegistry: () => ctx.get('speechToText'),
       availableRecognizers: () => availableRecognizers(ctx.get('speechToText')),
       verifyApple: signal => verifyApple(desktop.userDataDir, signal),
@@ -359,7 +385,7 @@ export function apply(ctx, config = {}) {
   }), 'knowwhale: routes')
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
-    path: '/api/dafeiyu-desktop/state',
+    path: '/api/knowwhale-desktop/state',
     auth: 'anonymous',
     handler: makeDesktopStateHandler(service, desktop),
   }), 'knowwhale: desktop state')

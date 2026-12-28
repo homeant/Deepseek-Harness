@@ -1,5 +1,7 @@
 """Local Qwen3-TTS for KnowWhale. Only the disposable worker imports MLX."""
 import argparse
+import base64
+import uuid
 import io
 import json
 import multiprocessing as mp
@@ -12,8 +14,10 @@ from pathlib import Path
 
 MODEL = "Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit"
 BASE = "Qwen3-TTS-12Hz-1.7B-Base-4bit"
-CLONE = "dafeiyu"
+CLONE = "knowwhale"
 REFERENCE = Path(__file__).with_name(CLONE)
+if not REFERENCE.exists() and Path(__file__).with_name("dafeiyu").is_dir():
+    REFERENCE = Path(__file__).with_name("dafeiyu")  # Existing installations keep their recording.
 VOICES = ("serena", "vivian", "uncle_fu", "ryan", "aiden", "ono_anna", "sohee", "eric", "dylan")
 WAKE_LINE = "我在，你说。"
 
@@ -27,10 +31,8 @@ def worker(pipe, directory, reference):
 
     model = load(str(directory))
     mx.set_cache_limit(256 * 1024 * 1024)
-    if reference:
-        transcript = (reference / "reference.txt").read_text(encoding="utf-8").strip()
-        if not transcript or not model.speech_tokenizer.has_encoder:
-            raise ValueError("Missing voice reference transcript or encoder")
+    if reference and not model.speech_tokenizer.has_encoder:
+        raise ValueError("Missing voice reference encoder")
     while True:
         try:
             text, voice = pipe.recv()
@@ -41,8 +43,12 @@ def worker(pipe, directory, reference):
         opts = dict(text=text, temperature=0.8, max_tokens=min(640, 55 + 6 * len(text)),
                     stream=True, streaming_interval=0.72)
         if reference:
+            folder = reference if voice == CLONE else reference.parent / "voices" / voice
+            transcript = (folder / "reference.txt").read_text(encoding="utf-8").strip()
+            if not transcript:
+                raise ValueError("Missing reference transcript")
             chunks = model.generate(
-                lang_code="chinese", ref_audio=str(reference / "reference.wav"),
+                lang_code="chinese", ref_audio=str(folder / "reference.wav"),
                 ref_text=transcript, **opts)
         else:
             chunks = model.generate_custom_voice(
@@ -65,9 +71,21 @@ class Engine:
         base = directory.parent / BASE
         assets = (base / "model.safetensors", base / "speech_tokenizer/model.safetensors",
                   reference / "reference.wav", reference / "reference.txt")
-        if all(p.is_file() and p.stat().st_size for p in assets):
+        self.voices_dir = reference.parent / "voices"
+        self.labels = {}
+        if all(p.is_file() and p.stat().st_size for p in assets[:2]):
             self.directories[BASE] = base
-            self.models[BASE] = (CLONE,)
+            self.models[BASE] = ()
+            if all(p.is_file() and p.stat().st_size for p in assets[2:]):
+                self.models[BASE] = (CLONE,)
+                self.labels[CLONE] = "知鲸 · 淘气小女孩"
+            for folder in sorted(self.voices_dir.glob("ref_*")):
+                try:
+                    if (folder / "reference.wav").is_file() and (folder / "reference.txt").is_file():
+                        self.labels[folder.name] = (folder / "label.txt").read_text(encoding="utf-8").strip()
+                        self.models[BASE] += (folder.name,)
+                except (OSError, UnicodeError):
+                    continue
         self.active = None
         self.idle = idle
         self.lock = threading.Lock()
@@ -79,12 +97,50 @@ class Engine:
             path = Path(__file__).with_name(f"wake-{voice}.pcm")
             if voice == CLONE:
                 path = reference / "wake.pcm"
-                if BASE not in self.models or not path.is_file() or any(
+                if CLONE not in self.labels or not path.is_file() or any(
                     p.stat().st_mtime_ns > path.stat().st_mtime_ns for p in assets
                 ):
                     continue
             if path.is_file() and 4800 <= path.stat().st_size <= 480000:
                 self.greetings[voice] = path.read_bytes()
+
+    def catalog(self):
+        return {"data": [dict(id=k, voices=v, voice_upload=k == BASE,
+                              voice_labels={key: self.labels[key] for key in v if key in self.labels})
+                         for k, v in self.models.items()]}
+
+    def add_voice(self, body):
+        if body.get("model") != BASE or BASE not in self.models:
+            raise ValueError("Voice upload not supported")
+        label, transcript = body["name"].strip(), body["transcript"].strip()
+        if not 1 <= len(label) <= 40 or not 1 <= len(transcript) <= 500 or label in self.labels.values():
+            raise ValueError("Invalid or duplicate voice")
+        audio = base64.b64decode(body["audio"], validate=True)
+        with wave.open(io.BytesIO(audio), "rb") as wav:
+            frames = wav.getnframes()
+            if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, 24000) or not 24000 <= frames <= 720000:
+                raise ValueError("Invalid reference format")
+            pcm = wav.readframes(frames)
+            if len(pcm) != frames * 2:
+                raise ValueError("Truncated reference")
+        self.voices_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        key = "ref_" + uuid.uuid4().hex
+        folder = self.voices_dir / ("." + key)
+        folder.mkdir(mode=0o700)
+        try:
+            with wave.open(str(folder / "reference.wav"), "wb") as out:
+                out.setparams((1, 2, 24000, 0, "NONE", ""))
+                out.writeframes(pcm)
+            (folder / "reference.txt").write_text(transcript, encoding="utf-8")
+            (folder / "label.txt").write_text(label, encoding="utf-8")
+            folder.rename(self.voices_dir / key)
+        except Exception:
+            import shutil
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        self.labels[key] = label
+        self.models[BASE] += (key,)
+        return key
 
     def status(self):
         p = self.proc
@@ -163,15 +219,15 @@ class Request(BaseHTTPRequestHandler):
         if self.path == "/health":
             self.reply(self.server.engine.status())
         elif self.path == "/v1/models":
-            self.reply({"data": [{"id": k, "voices": v} for k, v in self.server.engine.models.items()]})
+            self.reply(self.server.engine.catalog())
         else:
             self.send_error(404)
 
     def do_POST(self):
-        if self.path != "/v1/audio/speech":
+        if self.path not in ("/v1/audio/speech", "/v1/audio/voices"):
             return self.send_error(404)
         if self.headers.get("Origin") or self.headers.get("Host") not in (
-            "127.0.0.1:8083", "localhost:8083"
+            f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"
         ):
             return self.send_error(403)
         if self.headers.get_content_type() != "application/json":
@@ -179,17 +235,29 @@ class Request(BaseHTTPRequestHandler):
         engine = self.server.engine
         try:
             size = int(self.headers.get("Content-Length", 0))
+            if self.path == "/v1/audio/voices":
+                if not 0 < size <= 2 * 1024 * 1024:
+                    return self.send_error(413)
+                body = json.loads(self.rfile.read(size))
+                if not engine.lock.acquire(False):
+                    return self.send_error(503, "Busy")
+                try:
+                    return self.reply({"id": engine.add_voice(body)})
+                finally:
+                    engine.lock.release()
             if not 0 < size <= 8192:
                 return self.send_error(413)
             body = json.loads(self.rfile.read(size))
             text = body["input"].strip()
             voice = body.get("voice", "serena").lower()
+            if voice == "dafeiyu":  # Previously saved Base selections.
+                voice = CLONE
             fmt = body.get("response_format", "wav")
             model = body.get("model", BASE if voice == CLONE else MODEL)
             if (not 0 < len(text) <= 160 or voice not in engine.models.get(model, ()) or
                     fmt not in ("wav", "pcm")):
                 raise ValueError
-        except (AttributeError, KeyError, TypeError, ValueError):
+        except (AttributeError, KeyError, TypeError, ValueError, wave.Error, EOFError):
             return self.send_error(400)
         if not engine.lock.acquire(False):
             return self.send_error(503, "Busy")

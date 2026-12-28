@@ -7,8 +7,8 @@ const { promisify } = require('node:util')
 const execFile = promisify(require('node:child_process').execFile)
 
 function whisperPaths(env = process.env) {
-  const cli = env.DAFEIYU_WHISPER_CLI || ['/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'].find(fs.existsSync)
-  const model = env.DAFEIYU_WHISPER_MODEL || [
+  const cli = env.KNOWWHALE_WHISPER_CLI || ['/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'].find(fs.existsSync)
+  const model = env.KNOWWHALE_WHISPER_MODEL || [
     'Models/ggml-small.bin', '.cache/whisper/ggml-small.bin',
     'Library/Caches/suisui-production/ggml-small.bin',
   ].map(file => path.join(os.homedir(), file)).find(fs.existsSync)
@@ -108,12 +108,29 @@ function appleInput(samples, config, waiting) {
     Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)])
 }
 
+// Mandarin is authoritative for the question. An optional on-device English
+// pass may confirm a standalone call, never supply text for chat or tools.
+async function checkAppleWake(text, wakeWord, samples, signal, binary, invoke = run) {
+  const compact = value => value.toLowerCase().replace(/[\s\p{P}]/gu, '')
+  if (compact(wakeWord) !== 'deepseek' || samples.length > 4 * 16000 ||
+      compact(text).includes('deepseek')) return text
+  const input = appleInput(samples, { wakeWord: 'DeepSeek', wakeAppleHints: ['Deep Seek', 'DeepSeek DeepSeek'] }, true)
+  try {
+    const english = await invoke(binary, ['--english-wake'], input, signal, 3000)
+    if (/^(?:hey|hi)?(?:deepseek)+$/.test(compact(english))) return wakeWord
+  } catch {
+    signal.throwIfAborted()
+  }
+  return text
+}
+
 async function recognize(samples, signal, config, waiting) {
   const engine = waiting ? config.wakeRecognizer : config.followupRecognizer
   if (engine === 'apple') {
     const input = appleInput(samples, config, waiting)
     const binary = await appleHelper(config.cache, signal)
-    return run(binary, waiting ? ['--wake'] : [], input, signal, 20000)
+    const text = await run(binary, waiting ? ['--wake'] : [], input, signal, 20000)
+    return waiting ? checkAppleWake(text, config.wakeWord || 'DeepSeek', samples, signal, binary) : text
   }
   if (engine === 'sensevoice' || isRemote(engine)) {
     const url = new URL(config.stateUrl)
@@ -134,4 +151,4 @@ async function recognize(samples, signal, config, waiting) {
   throw new Error('Invalid recognizer')
 }
 
-module.exports = { normalizeWakeWord, appleInput, recognize, engineName, isRemote, validEngine, appleHelper, appleSupported, whisperPaths, transcribe, wav }
+module.exports = { normalizeWakeWord, appleInput, checkAppleWake, recognize, engineName, isRemote, validEngine, appleHelper, appleSupported, whisperPaths, transcribe, wav }

@@ -1,4 +1,4 @@
-# Deepseek Harness
+# DeepSeek Harness
 
 这里收录了适用于 DeepSeek Harness（DSH）的插件。每个插件都有独立的目录、安装说明和测试，可以按需安装。
 
@@ -6,7 +6,7 @@
 
 | 插件 | 目录 | 功能 |
 | --- | --- | --- |
-| [知鲸（KnowWhale）](./knowwhale/README.md) | `knowwhale/` | 只读探索授权目录，将资料整理为记忆和技能草稿。支持本地模型蒸馏和桌面浮宠。 |
+| [知鲸（KnowWhale）](./knowwhale/README.md) | `knowwhale/` | 只读探索授权目录，将资料整理为记忆和技能草稿。支持 AI 蒸馏、Token 用量统计、桌面浮宠和 macOS 语音对话。 |
 
 ## 安装
 

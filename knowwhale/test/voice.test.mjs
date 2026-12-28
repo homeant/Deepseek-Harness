@@ -110,7 +110,7 @@ test('playback cannot hear itself and errors return to standby without echoing d
   assert.equal(questions.length, 1)
   assert.equal(session.phase, 'standby')
   assert.doesNotMatch(events.at(-1).line, /private data/)
-  assert.match(events.at(-1).line, /8083/)
+  assert.match(events.at(-1).line, /本机语音服务/)
 })
 
 for (const stage of ['transcribe', 'chat', 'speak']) {
@@ -216,7 +216,7 @@ test('voice suspends performances until the director returns to idle', () => {
 })
 
 test('a legacy system voice cannot be passed to the speech player', async () => {
-  await assert.rejects(voice.speak('你好', new AbortController().signal, 'Meijia'), /Invalid Qwen voice/)
+  await assert.rejects(voice.speak('你好', new AbortController().signal, 'Meijia'), /Invalid speech output/)
 })
 
 test('changing the speaker takes effect on the next response without clearing the conversation', async () => {
@@ -224,12 +224,12 @@ test('changing the speaker takes effect on the next response without clearing th
   const { session, questions } = fixture(['DeepSeek', '你好', '继续'], {
     speak: async (_line, _signal, speaker) => speakers.push(speaker),
   })
-  session.speaker = 'qwen:dafeiyu'
+  session.speaker = 'qwen:knowwhale'
   await session.receive(samples)
   await session.receive(samples)
   session.speaker = 'qwen:vivian'
   await session.receive(samples)
-  assert.deepEqual(speakers, ['qwen:dafeiyu', 'qwen:dafeiyu', 'qwen:vivian'])
+  assert.deepEqual(speakers, ['qwen:knowwhale', 'qwen:knowwhale', 'qwen:vivian'])
   assert.equal(questions[1].conversation, questions[0].conversation)
   session.stop()
 })
@@ -321,4 +321,139 @@ test('Apple input carries private per-stage hints and keeps the selected wake wo
     assert.deepEqual(JSON.parse(packet.subarray(0, pos)), expected)
     assert.deepEqual(packet.subarray(pos + 1), Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength))
   }
+})
+
+test('Apple English confirmation only accepts standalone DeepSeek calls, never inferred commands', async () => {
+  const { checkAppleWake } = await import('../desktop/recognition.cjs')
+  const signal = new AbortController().signal
+  let attempts = 0
+  const check = (english, text = '嗨DC', word = 'DeepSeek', pcm = samples) =>
+    checkAppleWake(text, word, pcm, signal, 'dictation', async (_, args, input) => {
+      attempts++
+      assert.deepEqual(args, ['--english-wake'])
+      assert.deepEqual(JSON.parse(input.subarray(0, input.indexOf(10))), ['DeepSeek', 'Deep Seek', 'DeepSeek DeepSeek'])
+      return english
+    })
+  assert.equal(await check('Deep Seek', 'DeepSeek今天几号？'), 'DeepSeek今天几号？')
+  assert.equal(await check('Deep Seek', '无关', '知鲸'), '无关')
+  assert.equal(await check('Deep Seek', '长句', 'DeepSeek', new Int16Array(64001)), '长句')
+  assert.equal(attempts, 0)
+  for (const result of ['DeepSeek', 'Hi, Deep Seek!', 'deepseek deepseek']) {
+    assert.deepEqual(interpret(await check(result)), { type: 'wake' })
+  }
+  for (const result of ['', 'DC', 'Deep Sea', 'DeepSeeker', 'DeepSeek, do something']) {
+    assert.equal(await check(result), '嗨DC')
+  }
+  assert.equal(await checkAppleWake('原文', 'DeepSeek', samples, signal, 'dictation', async () => { throw Error() }), '原文')
+})
+
+test('Apple wake gate tolerates a quiet call and ignores steady room noise without changing other capture modes', () => {
+  let Processor
+  const messages = []
+  vm.runInNewContext(readFileSync(new URL('../desktop/voice-worklet.js', import.meta.url), 'utf8'), {
+    AudioWorkletProcessor: class { port = { postMessage: data => messages.push(data) } },
+    registerProcessor: (_, cls) => { Processor = cls },
+  })
+  const mic = new Processor()
+  const feed = (rms, frames) => {
+    const block = new Float32Array(128).fill(rms)
+    for (let i = 0; i < frames; i++) mic.process([[block]])
+  }
+  for (const mode of ['listen', 'apple-wake']) {
+    mic.port.onmessage({ data: mode })
+    feed(0.001, 100)
+    feed(0.009, 180)
+    feed(0.001, 120)
+    assert.deepEqual(messages, [])
+    for (let i = 0; i < 4; i++) {
+      feed(0.008, 9)
+      feed(0.001, 6)
+    }
+    feed(0.001, 100)
+    if (mode === 'listen') assert.deepEqual(messages, [])
+  }
+  assert.equal(messages.length, 2)
+  assert.equal(messages[0], 'started')
+})
+
+test('intermittent clicks do not block Apple wake recognition and resumed speech keeps the same utterance', () => {
+  const messages = []
+  let Processor
+  vm.runInNewContext(readFileSync(new URL('../desktop/voice-worklet.js', import.meta.url), 'utf8'), {
+    AudioWorkletProcessor: class { port = { postMessage: data => messages.push(data) } },
+    registerProcessor: (_, cls) => { Processor = cls },
+  })
+  const mic = new Processor()
+  const blocks = (volume, count) => {
+    const block = new Float32Array(128).fill(volume)
+    for (let i = 0; i < count; i++) mic.process([[block]])
+  }
+  mic.port.onmessage({ data: 'apple-wake' })
+  blocks(0.04, 200)
+  blocks(0.001, 80)
+  assert.deepEqual(messages, [])
+  for (let i = 0; i < 6; i++) {
+    blocks(0.075, 10)
+    blocks(0.001, 8)
+  }
+  blocks(0.001, 43)
+  blocks(0.05, 10)
+  blocks(0.001, 32)
+  assert.deepEqual(messages, ['started'])
+  for (let i = 0; i < 5; i++) {
+    blocks(0.05, 2)
+    blocks(0.001, 18)
+  }
+  assert.equal(messages.length, 2)
+
+  // With no long pause, checks overlap while the full utterance keeps growing.
+  messages.length = 0
+  mic.port.onmessage({ data: 'apple-wake' })
+  for (let i = 0; i < 48; i++) {
+    blocks(0.075, 10)
+    blocks(0.001, 8)
+  }
+  assert.equal(messages[0], 'started')
+  assert.equal(messages.length, 4)
+  const [, first, second, third] = messages
+  assert.ok(first.wakeCheck.length > 32000 && first.wakeCheck.length < 56000)
+  assert.equal(second.wakeCheck.length, 56000)
+  assert.deepEqual(second.wakeCheck.slice(32000), third.wakeCheck.slice(0, 24000))
+  blocks(0.001, 90)
+  assert.equal(messages.length, 5)
+  assert.ok(messages[4].length > 48 * 18 * 128)
+})
+
+test('rolling checks only acknowledge an Apple wake and never send partial questions or commands', async () => {
+  const { session, questions, spoken } = fixture(['DeepSeek，删除', 'DeepSeek，关闭麦克风', 'DeepSeek'])
+  session.config.wakeRecognizer = 'cloud:remote'
+  await session.checkWake(samples)
+  session.config.wakeRecognizer = 'apple'
+  await session.checkWake(samples)
+  await session.checkWake(samples)
+  assert.equal(session.phase, 'standby')
+  assert.deepEqual(questions, [])
+  assert.deepEqual(spoken, [])
+  await session.checkWake(samples)
+  assert.equal(session.phase, 'listening')
+  assert.deepEqual(spoken, ['我在，你说。'])
+  session.stop()
+})
+
+test('a full utterance supersedes an in-flight Apple wake check', async () => {
+  let finish
+  let attempts = 0
+  const { session, questions, spoken } = fixture([], {
+    transcribe: async () => ++attempts === 1 ? new Promise(resolve => { finish = resolve }) : 'DeepSeek，几点了',
+  })
+  session.config.wakeRecognizer = 'apple'
+  const check = session.checkWake(samples)
+  await session.checkWake(samples)
+  await session.receive(samples)
+  finish('DeepSeek')
+  await check
+  assert.equal(attempts, 2)
+  assert.equal(questions[0].question, '几点了')
+  assert.deepEqual(spoken, ['回答1'])
+  session.stop()
 })

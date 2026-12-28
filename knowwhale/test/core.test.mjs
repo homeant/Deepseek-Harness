@@ -267,7 +267,7 @@ test('explorer discovers, distills, calls a fake model, installs, forgets, and p
   const draft = snapshot.skills.find(skill => skill.origin === 'local')
   assert.ok(draft)
   assert.equal(await fsp.stat(path.join(dataDir, 'skills', draft.slug, 'SKILL.md')).then(() => true), true)
-  assert.match(renderSkillMarkdown(draft), /source: "dafeiyu-explorer"/)
+  assert.match(renderSkillMarkdown(draft), /source: "knowwhale"/)
 
   const second = await service.explore({ trigger: 'manual' })
   assert.equal(second.ok, true)
@@ -289,10 +289,10 @@ test('explorer discovers, distills, calls a fake model, installs, forgets, and p
   assert.match(aiMemory.summary, /observations on disk/)
 
   const installed = await service.installSkill({ id: aiSkill.id })
-  assert.equal(installed.installedName, 'dafeiyu-ai-review-fish-notebook')
+  assert.equal(installed.installedName, 'knowwhale-ai-review-fish-notebook')
   const installedMarkdown = await fsp.readFile(path.join(skillsDir, installed.installedName, 'SKILL.md'), 'utf8')
-  assert.match(installedMarkdown, /^---\nname: dafeiyu-ai-review-fish-notebook/)
-  assert.match(installedMarkdown, /source: "dafeiyu-explorer"/)
+  assert.match(installedMarkdown, /^---\nname: knowwhale-ai-review-fish-notebook/)
+  assert.match(installedMarkdown, /source: "knowwhale"/)
   assert.equal(withAi.skills.find(skill => skill.id === aiSkill.id).installedOutdated, false)
 
   await service._upsertSkill({
@@ -331,7 +331,7 @@ test('explorer discovers, distills, calls a fake model, installs, forgets, and p
   await reloaded.ready
   const restored = await reloaded.getStateSnapshot()
   assert.equal(restored.counts.memories, rememberedCount)
-  assert.ok(restored.skills.some(skill => skill.origin === 'ai' && skill.installedName === 'dafeiyu-ai-review-fish-notebook'))
+  assert.ok(restored.skills.some(skill => skill.origin === 'ai' && skill.installedName === 'knowwhale-ai-review-fish-notebook'))
   await reloaded.dispose()
 })
 

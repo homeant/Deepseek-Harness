@@ -3,12 +3,12 @@ const path = require('node:path')
 const fs = require('node:fs')
 const { sanitizeRegions, anyRegionContains } = require('./geometry.cjs')
 const { engineName, isRemote, whisperPaths } = require('./recognition.cjs')
-const { VoiceSession, selectedVoice, speak } = require('./voice.cjs')
-const { installedSpeakers } = require('./qwen-tts.cjs')
+const { outputSelection, outputMenu } = require('./output-menu.cjs')
+const { VoiceSession } = require('./voice.cjs')
 
-const stateUrl = process.env.DAFEIYU_DESKTOP_STATE_URL || ''
-const parentPid = Number(process.env.DAFEIYU_DESKTOP_PARENT_PID || 0)
-const userDataDir = process.env.DAFEIYU_DESKTOP_USER_DATA || ''
+const stateUrl = process.env.KNOWWHALE_DESKTOP_STATE_URL || ''
+const parentPid = Number(process.env.KNOWWHALE_DESKTOP_PARENT_PID || 0)
+const userDataDir = process.env.KNOWWHALE_DESKTOP_USER_DATA || ''
 const WINDOW_WIDTH = 230
 const WINDOW_HEIGHT = 276
 
@@ -38,33 +38,37 @@ let soloNext = false
 let voice = null
 let voiceConfig = null
 let voiceId = 0
-let speakers = []
-let speaker
+let output = outputSelection()
 let preview
 
-function speakerFile() {
-  return path.join(app.getPath('userData'), 'desktop-pet-speaker.json')
+function configureOutput(data) {
+  if (output.id !== data.speechOutput) preview?.abort()
+  output = outputSelection(data.outputModels, data.speechOutput)
+  if (voice) voice.speaker = output.speaker?.id
 }
 
-function loadSpeakers() {
-  let saved
-  try { saved = JSON.parse(fs.readFileSync(speakerFile(), 'utf8')) } catch {}
-  speakers = installedSpeakers()
-  speaker = selectedVoice(speakers, saved)
-  if (voice) voice.speaker = speaker?.id
-}
-
-function selectSpeaker(option) {
-  speaker = option
-  if (voice) voice.speaker = option.id
+async function selectOutput(purpose, expected, option) {
+  const payload = { id: option.id }
+  if (purpose === 'outputModel' && option.remote) {
+    const { response } = await dialog.showMessageBox({
+      type: 'question', buttons: ['取消', '切换并使用'], defaultId: 0, cancelId: 0,
+      message: '切换到远程语音输出模型「' + option.name + '」？',
+      detail: '播报和试听文字将发送到 ' + (option.host || 'DSH 语音朗读服务「' + option.name + '」') + '，可能产生费用。合成请求不含录音。',
+    })
+    if (response !== 1) return
+    payload.confirmedModel = option.id
+  }
   try {
-    fs.writeFileSync(speakerFile(), JSON.stringify(option.id), { mode: 0o600 })
+    await requestTurn(purpose, expected, payload, AbortSignal.timeout(10000))
   } catch {
-    dialog.showErrorBox('已切换音色', '无法保存设置，重启后需要重新选择。')
+    dialog.showErrorBox('播报设置切换失败', '请重新打开菜单，或检查知鲸的语音输出配置。')
+  } finally {
+    await pollState()
   }
 }
 
 async function previewSpeaker() {
+  const { speaker } = output
   if (!speaker || preview || (voice && voice.phase !== 'standby')) return
   const session = voice
   preview = new AbortController()
@@ -72,9 +76,9 @@ async function previewSpeaker() {
   const line = '我在，你说。今天想和我聊点什么呀？'
   session?.show('speaking', line)
   try {
-    await speak(line, signal, speaker.id)
+    await requestTurn('preview', speaker.id, {}, signal)
   } catch {
-    if (!signal.aborted) dialog.showErrorBox('试听失败', '请检查本机 8083 语音服务和 ffplay。')
+    if (!signal.aborted) dialog.showErrorBox('试听失败', '请检查知鲸的语音输出模型和 ffplay。')
   } finally {
     preview = null
     if (session && voice === session) session.standby()
@@ -96,6 +100,7 @@ async function requestTurn(purpose, expectedModel, payload, signal) {
 }
 
 function configureVoice(data) {
+  if (data) configureOutput(data)
   const key = data?.voiceModel
   if (!key || key === 'off') {
     voice?.stop()
@@ -116,6 +121,7 @@ function configureVoice(data) {
 }
 
 function startVoice() {
+  const { speaker } = output
   if (voice || !voiceConfig || !speaker || !win || win.isDestroyed()) return
   preview?.abort()
   const id = ++voiceId
@@ -123,7 +129,8 @@ function startVoice() {
     if (id !== voiceId) return
     if (phase === 'off') voice = null
     if (line && phase !== 'off') storyRequest?.abort()
-    if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line })
+    const appleWake = phase === 'standby' && voiceConfig?.wakeRecognizer === 'apple'
+    if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line, appleWake })
   }
   try {
     if ([voiceConfig.wakeRecognizer, voiceConfig.followupRecognizer].includes('whisper')) whisperPaths()
@@ -138,6 +145,7 @@ function startVoice() {
 }
 
 function voiceMenu() {
+  const { speaker } = output
   const model = voiceConfig?.key === 'default' ? 'DSH 默认模型' : voiceConfig?.key.replace(/^dsh:/, '')
   const notice = isRemote(voiceConfig?.wakeRecognizer) ? '远程唤醒会上传待机时检测到的每段语音'
     : isRemote(voiceConfig?.followupRecognizer) ? '本机唤醒，追问录音发送到远程识别服务' : '本机识别，文字存入 DSH 语音会话'
@@ -148,11 +156,7 @@ function voiceMenu() {
     { label: notice, enabled: false },
     ...(voice ? [{ label: '说“休息吧”结束本轮对话', enabled: false }] : []),
     { type: 'separator' },
-    { label: '播报音色 · ' + (speaker?.label || '请安装 Qwen3-TTS 和 ffplay'), enabled: !!speaker,
-      submenu: speakers.map(option => ({
-        type: 'radio', label: option.label, checked: option === speaker,
-        click: () => { preview?.abort(); selectSpeaker(option) },
-      })) },
+    ...outputMenu(output, selectOutput),
     { label: '试听当前音色', enabled: !!speaker && !preview && (!voice || voice.phase === 'standby'), click: previewSpeaker },
     { type: 'separator' },
     ...(voiceConfig ? [
@@ -172,6 +176,7 @@ ipcMain.on('pet-mic', (event, id, kind, samples) => {
     event.sender.send('pet-voice', { id, phase: 'hearing' })
   }
   if (kind === 'failed') voice.stop('麦克风不可用，请检查 Electron 录音权限')
+  if (kind === 'wake-check') void voice.checkWake(samples)
   if (kind === 'audio') void voice.receive(samples)
 })
 
@@ -221,7 +226,7 @@ ipcMain.handle('pet-story', async (event, last) => {
 })
 
 function debugLog(message) {
-  const file = process.env.DAFEIYU_DESKTOP_DEBUG_LOG
+  const file = process.env.KNOWWHALE_DESKTOP_DEBUG_LOG
   if (!file) return
   try { fs.appendFileSync(file, `${Date.now()} ${message}\n`) } catch {}
 }
@@ -423,7 +428,6 @@ app.whenReady().then(() => {
   const stopAudio = () => { preview?.abort(); voice?.stop() }
   powerMonitor.on('lock-screen', stopAudio)
   powerMonitor.on('suspend', stopAudio)
-  if (process.platform === 'darwin') loadSpeakers()
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
   createWindow()
   if (parentPid > 1) {

@@ -61,16 +61,61 @@ async function routed(t) {
     prepareCall(config) {
       return { config, async *stream(req) {
         calls.push(req)
+        yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 0 } }
         const steps = ['chase', 'map', 'jump'].map(action => ({ action, line: '嘿！' }))
         const text = req.maxTokens === 1800 ? output : req.maxTokens === 192 ? '{"reply":"嗨"}'
           : JSON.stringify({ steps: req.maxTokens === 128 ? steps.slice(0, 1) : steps })
         yield { type: 'text-delta', text }
+        yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 3, cacheWriteTokens: 2, reasoningTokens: 4 } }
       } }
     },
   }
   const data = await fixture(t, { llm: () => llm, selection: () => ({ provider: 'cloud', model: 'org/a' }) })
   return { ...data, calls, providers }
 }
+
+test('usage follows the resolved route, counts the last sample once and survives a restart', async t => {
+  const { service, options } = await routed(t)
+  await service.explore()
+  await service.distill({ ai: false })
+  assert.deepEqual((await service.getStateSnapshot()).tokenUsage.all, [])
+  await service.distill({ ai: true })
+  await service.updateSettings({ petDisplay: 'desktop', desktopModel: remote, chatterModel: local })
+  await service.desktopTurn({ purpose: 'story', expectedModel: remote })
+  await service.desktopTurn({ purpose: 'chatter', expectedModel: local })
+  await service.dispose()
+  const reopened = new ExplorerService(options)
+  t.after(() => reopened.dispose())
+  const { tokenUsage } = await reopened.getStateSnapshot()
+  const call = { input: 15, uncached: 10, cacheRead: 3, cacheWrite: 2, output: 5, total: 20, calls: 1, missing: 0 }
+  assert.deepEqual(tokenUsage.all, [
+    { provider: 'cloud', model: 'org/a', input: 30, output: 10, total: 40, calls: 2, missing: 0,
+      uncached: 20, cacheRead: 6, cacheWrite: 4, byPurpose: { distill: call, story: call } },
+    { provider: 'local', model: 'org/a', ...call, byPurpose: { chatter: call } },
+  ])
+  assert.deepEqual(tokenUsage.today, tokenUsage.all)
+  assert.equal((await reopened.getPetSnapshot()).tokenUsage, undefined)
+})
+
+test('reported usage survives failed output, missing data is separate from zero tokens', async t => {
+  let calls = 0
+  const { service } = await fixture(t, {
+    selection: () => ({ provider: 'local', model: 'sample' }),
+    llm: () => ({ async *stream() {
+      if (++calls === 1) {
+        yield { type: 'usage', usage: { inputTokens: 4, outputTokens: 3, totalTokens: 7 } }
+        yield { type: 'finish', reason: { kind: 'error' } }
+      } else yield { type: 'text-delta', text: output }
+    } }),
+  })
+  await service.explore()
+  assert.ok((await service.distill({ ai: true })).aiError)
+  await service.distill({ ai: true })
+  const [model] = (await service.getStateSnapshot()).tokenUsage.all
+  assert.deepEqual(model.byPurpose.distill, {
+    calls: 2, missing: 1, input: 4, uncached: 4, cacheRead: 0, cacheWrite: 0, output: 3, total: 7,
+  })
+})
 
 test('pins survive restart, a missing provider never redirects to the default', async t => {
   const { service, options, calls, providers } = await routed(t)
@@ -313,4 +358,26 @@ test('wake word and Apple vocabulary persist without exposing private terms to c
   assert.equal(restored.getSettings().wakeWord, '知鲸')
   assert.deepEqual(restored.getSettings().wakeAppleHints, ['大肥鱼', 'DSH'])
   assert.deepEqual((await restored.updateSettings({ followupAppleHints: [] })).followupAppleHints, [])
+})
+
+test('settings overview resolves the current default independently of pinned distillation without fetching a catalog', async t => {
+  let selected = 'chat-a'
+  let lookups = 0
+  const { service } = await fixture(t, {
+    llm: () => ({ isModelInCatalog: () => true, listProviders() { assert.fail('unnecessary catalog request') } }),
+    selection: () => {
+      lookups++
+      return { provider: 'example', model: selected, apiKey: 'not-for-the-ui' }
+    },
+  })
+  await service.updateSettings({ distillModel: local, desktopModel: 'default', voiceModel: 'default' })
+  const before = lookups
+  const snapshot = await service.getStateSnapshot()
+  assert.equal(lookups, before + 1)
+  assert.equal(snapshot.model.provider, 'local')
+  assert.deepEqual(snapshot.defaultModel, { kind: 'default', provider: 'example', model: 'chat-a', available: true, error: '' })
+  selected = 'chat-b'
+  assert.equal((await service.getStateSnapshot()).defaultModel.model, 'chat-b')
+  await service.updateSettings({ desktopModel: 'off', voiceModel: 'off' })
+  assert.equal((await service.getStateSnapshot()).defaultModel, undefined)
 })

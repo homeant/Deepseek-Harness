@@ -26,6 +26,7 @@ let active = null
 let generation = 0
 let regionFrame = 0
 let motionTimer = 0
+let performanceAnimation = null
 let hideTimer = 0
 
 function publishHitRegions() {
@@ -91,45 +92,80 @@ async function playClip(name, restart) {
 }
 
 // Only decorative particles move outside the body. They never capture clicks.
-function particle(kind, x, y, size, frames, duration, delay = 0, text = '') {
+function particle(kind, x, y, size, frames, duration, delay = 0, text = '', easing = 'ease-in-out') {
   const el = document.createElement('span')
   el.className = 'particle ' + kind
   el.textContent = text
   Object.assign(el.style, { left: x + 'px', top: y + 'px', width: size + 'px', height: size + 'px', fontSize: size + 'px' })
   effects.append(el)
-  el.animate(frames, { duration, delay, fill: 'both', easing: 'ease-in-out' })
+  el.animate(frames, { duration, delay, fill: 'both', easing })
 }
 
-function spray(kind, count, start, spacing) {
+// Keep the effects around the edge of the 230px window, clear of the face.
+function spray(kind, count, start, spacing, x = 0, y = 0) {
+  const rising = kind === 'orb'
   for (let i = 0; i < count; i++) {
     const side = i % 2 ? 1 : -1
-    const x = 108 + side * (24 + Math.random() * 26)
-    const distance = side * (26 + Math.random() * 24)
-    const size = 10 + Math.random() * 11
-    const rise = kind === 'orb' ? 142 : 103
-    particle(kind, x, kind === 'orb' ? 217 : 177, size, [
+    const size = 10 + Math.random() * 9
+    const left = 115 + x + side * (46 + Math.random() * 12) - size / 2
+    const distance = side * (14 + Math.random() * 12 - side * x * .6)
+    const rise = rising ? 100 + Math.random() * 34 : 68 + Math.random() * 20
+    particle(kind, left, (rising ? 212 : 166) + y, size, [
       { opacity: 0, transform: 'scale(.25)' },
-      { opacity: 1, transform: 'translate(' + distance + 'px, -40px) scale(1)' },
-      { opacity: .95, transform: 'translate(' + (distance * .8) + 'px, -' + (rise * .7) + 'px) scale(.88)' },
-      { opacity: 0, transform: 'translate(' + distance + 'px, -' + rise + 'px) scale(.46)' },
-    ], kind === 'orb' ? 2600 : 1500, start + i * spacing, kind === 'heart' ? '♥' : kind === 'star' ? '✦' : '')
+      { opacity: 1, transform: `translate(${distance}px,-30px) scale(1)` },
+      { opacity: .95, transform: `translate(${distance * .65}px,-${rise * .7}px) scale(.88)` },
+      { opacity: 0, transform: `translate(${distance}px,-${rise}px) scale(.46)` },
+    ], rising ? 1550 : 1300, start + i * spacing, kind === 'heart' ? '♥' : kind === 'star' ? '✦' : '')
   }
+}
+
+function halo(x, y, start) {
+  // A trail of lights sweeps over the whale in the direction of travel.
+  const direction = x < 0 ? -1 : 1
+  for (let i = 0; i < 7; i++) {
+    const size = 8 - i * .75
+    particle('light', 115 + x - size / 2, 148 + y, size, [
+      { opacity: 0, transform: `translate(${-76 * direction}px, 24px) scale(.3)` },
+      { opacity: .9, transform: `translate(${-61 * direction}px, -34px)` },
+      { opacity: 1, transform: 'translate(0, -56px)' },
+      { opacity: .8, transform: `translate(${61 * direction}px, -34px)` },
+      { opacity: 0, transform: `translate(${76 * direction}px, 24px) scale(.3)` },
+    ], 1300, start + i * 80)
+  }
+}
+
+function leadWhale(fish, cues) {
+  // Reach the target just ahead of the whale, then turn before swimming on.
+  const frames = [{ opacity: 0, transform: 'translate(0, 66px)' }]
+  for (const [at, x, y] of cues) {
+    const side = x < 0 ? -1 : 1
+    const position = `translate(${side * 75 + x}px, ${y * 3}px)`
+    frames.push(
+      { offset: (at - .35) / ACT_SECONDS, opacity: 1, transform: position + ` scaleX(${-side})` },
+      { offset: at / ACT_SECONDS, opacity: 1, easing: 'ease-in-out', transform: position + ` scaleX(${side})` },
+    )
+  }
+  frames.push({ opacity: 0, transform: 'translate(0, 66px)' })
+  particle(fish ? 'fish' : 'light', 103, 150, fish ? 23 : 12, frames, ACT_SECONDS * 1000, 0, '', 'linear')
+}
+
+function performMotion(action, cues) {
+  const pose = (at, x, y, tilt) => ({
+    offset: at / ACT_SECONDS, easing: 'ease-in-out',
+    transform: `translate(${x}px, ${y}px) rotate(${tilt}deg)`,
+  })
+  const frames = [pose(0, 0, 0, 0)]
+  for (const [at, x, y, tilt, effect] of cues) {
+    frames.push(pose(at, x, y, tilt))
+    if (effect === 'halo') halo(x, y, at * 1000)
+    else if (effect !== 'none') spray(effect, 5, at * 1000, 100, x, y)
+  }
+  frames.push(pose(ACT_SECONDS, 0, 0, 0))
+  performanceAnimation = stage.animate(frames, { duration: ACT_SECONDS * 1000 })
+  if (action === 'chase' || action === 'glow') leadWhale(action === 'chase', cues)
 }
 
 function decorate(action) {
-  if (action === 'chase' || action === 'glow') {
-    const fish = action === 'chase'
-    particle(fish ? 'fish' : 'light', 103, 150, fish ? 23 : 12, [
-      { opacity: 0, transform: 'translate(-54px,32px)' },
-      { opacity: 1, transform: 'translate(-98px,-31px) rotate(18deg)' },
-      { opacity: 1, transform: 'translate(-97px,-67px) rotate(42deg)' },
-      { opacity: 1, transform: 'translate(-88px,-64px) scaleX(-1)' },
-      { opacity: .9, transform: 'translate(0,47px) scaleX(-1)' },
-      { opacity: 1, transform: 'translate(93px,-58px) scaleX(-1)' },
-      { opacity: 1, transform: 'translate(94px,-66px) scaleX(-1) rotate(15deg)' },
-      { opacity: 0, transform: 'translate(122px,-59px) scaleX(-1)' },
-    ], 9000, 350)
-  }
   if (action === 'nap') {
     for (let i = 0; i < 3; i++) {
       particle('sleep', 172, 130, 13 + i * 3, [
@@ -138,17 +174,15 @@ function decorate(action) {
       ], 1600, 1050 + i * 680, 'Z')
     }
   }
-  if (action === 'bubbles' || action === 'drift') spray('orb', 12, 150, 560)
-  if (action === 'map') spray('star', 5, 5900, 250)
-  if (action === 'jump') spray('star', 8, 1800, 190)
-  if (action === 'dance') spray('star', 9, 300, 870)
   if (action === 'heart' || action === 'tickle') spray('heart', 5, 0, 145)
   if (action === 'land') spray('orb', 4, 0, 70)
 }
 
-function render({ action, state, line, clip, ai, reduced }) {
+function render({ action, state, line, clip, ai, reduced, motion: cues }) {
   clearTimeout(hideTimer)
   clearInterval(motionTimer)
+  performanceAnimation?.cancel()
+  performanceAnimation = null
   effects.replaceChildren()
   root.dataset.action = action
   const text = line || TEXTS[state] || ''
@@ -163,7 +197,8 @@ function render({ action, state, line, clip, ai, reduced }) {
   void playClip(canAnimate ? clip || 'idle' : null, !!ACTS[action])
   if (canAnimate) {
     decorate(action)
-    if (['chase', 'glow', 'drift', 'dance', 'land', 'heart', 'tickle'].includes(action)) {
+    if (cues) performMotion(action, cues)
+    if (cues || ['land', 'heart', 'tickle'].includes(action)) {
       motionTimer = setInterval(scheduleHitRegions, 50)
     }
   }

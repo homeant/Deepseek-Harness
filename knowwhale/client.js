@@ -6,10 +6,9 @@ window.__ModuleLoader__.load({
     const { useCallback, useEffect, useRef, useState } = React;
 
     const NS = 'knowwhale';
-    // Preserve existing sidebar pins and the saved overlay position.
-    const PANEL_ID = 'dafeiyu-explorer';
-    const API_BASE = '/api/dafeiyu-explorer';
-    const POS_KEY = 'dafeiyu-explorer.pet.position';
+    const PANEL_ID = NS;
+    const API_BASE = '/api/' + NS;
+    const POS_KEY = NS + '.pet.position';
     const FALLBACK_LOGO = 'data:image/png;base64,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';
 
     const STRING_TABLE = [
@@ -93,6 +92,58 @@ window.__ModuleLoader__.load({
       ['wakeWordHelp', '保存后，下次说这个名字就能唤醒桌宠。', 'Save a name to use the next time you call your pet.'],
       ['wakeStep', '唤醒桌宠', 'Wake the pet'],
       ['followStep', '连续追问', 'Ask a follow-up'],
+      ['outputStep', '语音播报', 'Speak the reply'],
+      ['outputModel', '语音输出模型', 'Speech output model'],
+      ['outputLocal', '本机合成', 'On-device synthesis'],
+      ['outputCloud', '远程合成', 'Cloud synthesis'],
+      ['outputVoice', '播报音色', 'Voice'],
+      ['outputPreview', '试听', 'Preview'],
+      ['outputPlaying', '停止试听', 'Stop preview'],
+      ['outputHint', '切换音色从下一句生效，试听无需开启麦克风。', 'Changes apply to the next reply. Preview without a microphone.'],
+      ['outputAdd', '添加模型', 'Add model'],
+      ['outputOrigin', '模型来源', 'Model source'],
+      ['outputLocalService', '本机', 'Local'],
+      ['outputProvider', '供应商', 'Provider'],
+      ['outputProviderPick', '选择供应商', 'Choose provider'],
+      ['outputProviderCustom', '自定义供应商', 'Custom provider'],
+      ['outputProviderHint', '请选择支持 PCM 输出的 OpenAI 兼容语音服务。可获取模型列表，也可手填模型和音色 ID。', 'Use an OpenAI-compatible speech service with PCM output. Fetch the models or enter model and voice IDs manually.'],
+      ['outputProviderBound', '使用该供应商在 DSH 中配置的地址和凭据。请确认服务支持 OpenAI 兼容语音合成和 PCM 输出。', 'Uses this provider’s address and credentials in DSH. Check that it supports OpenAI-compatible speech synthesis with PCM output.'],
+      ['outputKey', 'API Key（可选）', 'API key (optional)'],
+      ['outputKeyHint', '保存在 DSH 凭据服务中', 'Stored by DSH credentials'],
+      ['outputVoiceIds', '音色 ID', 'Voice IDs'],
+      ['outputVoiceExample', '填写供应商提供的音色 ID，多个用逗号分隔', 'Voice IDs separated by commas'],
+      ['outputAutoVoice', '使用服务返回的音色', 'Use voices from the service'],
+      ['outputProviderModel', '输入语音合成模型 ID', 'Enter a speech model ID'],
+      ['outputProviderUpload', '将参考录音和逐字台词上传并保存到 {address}？请确认你有权使用这段录音。', 'Upload and store the reference recording and transcript at {address}? Confirm you have permission to use the recording.'],
+      ['outputManual', '手动输入', 'Enter manually'],
+      ['outputAddSave', '添加并使用', 'Add and use'],
+      ['outputPick', '请选择模型', 'Choose a model'],
+      ['outputEmpty', '可添加本机或供应商的语音模型，也可启用 DSH 语音朗读。', 'Add a local or provider speech model, or enable DSH Read Aloud.'],
+      ['outputAddress', '服务地址', 'Service URL'],
+      ['outputAddressHelp', '填写本机 HTTP 地址，输入完整的模型名称，或点击「获取模型」后选择。', 'Enter a local HTTP URL and the exact model name, or fetch the list and choose one.'],
+      ['outputModelName', '模型名称', 'Model name'],
+      ['outputTypeModel', '例如 Qwen3-TTS-12Hz-1.7B-Base-4bit', 'e.g. Qwen3-TTS-12Hz-1.7B-Base-4bit'],
+      ['outputFetch', '获取模型', 'Fetch models'],
+      ['outputRemove', '移除模型', 'Remove model'],
+      ['outputRemoveConfirm', '移除「{name}」的配置？模型文件和音色会保留。', 'Remove the configuration for {name}? Model files and voices will be kept.'],
+      ['outputCancel', '取消', 'Cancel'],
+      ['outputUpload', '上传音色', 'Upload voice'],
+      ['outputUploadHelp', '选择一段有权使用的单人录音（1–30 秒，最多 16 MB）。录音和对应台词将保存到 {address}。', 'Choose 1–30 seconds of one speaker you have permission to use (up to 16 MB). Audio and transcript are saved at {address}.'],
+      ['outputAudioError', '请提供 1–30 秒、16 MB 以内的可解码音频。', 'Choose a decodable 1–30 second audio file up to 16 MB.'],
+      ['outputName', '音色名称', 'Voice name'],
+      ['outputNameExample', '给新音色起个名字', 'Name the new voice'],
+      ['outputAudio', '参考录音', 'Reference audio'],
+      ['outputTranscript', '录音台词', 'Transcript'],
+      ['outputTranscriptHelp', '逐字填写录音中说的话', 'Enter exactly what the speaker says'],
+      ['outputUploadSave', '上传并使用', 'Upload and use'],
+      ['outputNeedsVoice', '请先为该模型上传音色。', 'Upload a voice for this model.'],
+      ['outputDsh', '由 DSH 在本机合成播报音频。', 'Synthesized on this device by DSH.'],
+      ['outputRemote', '播报和试听文字会发送给 {name}，可能产生费用。', 'Reply and preview text goes to {name}. Charges may apply.'],
+      ['outputConfirm', '使用 {name} 远程合成语音吗？之后的播报和试听文字会发送给该服务，可能产生费用。合成请求不含录音，上传音色需另行确认。', 'Use {name} for speech? Reply and preview text will go to this service and may incur charges. Synthesis sends no recordings. Voice uploads require separate confirmation.'],
+      ['outputUnavailable', '当前输出不可用，已保留选择。请检查模型、服务和 ffplay。', 'Selection retained. Check the model, service and ffplay.'],
+      ['outputPlugin', 'DSH 语音朗读', 'DSH Read Aloud'],
+      ['outputSetup', '可选。启用后可选 DeepSeek 远程合成，当前音色保持不变。', 'Optional. Enable DeepSeek cloud synthesis without changing the current voice.'],
+      ['outputManage', '请在 DSH「插件 → 语音朗读」检查服务状态。', 'Check Plugins → Read Aloud in DSH.'],
       ['replyStep', '模型回答', 'Generate a reply'],
       ['wakeExample', '“{word}，今天几号？”', '“{word}, what’s the date?”'],
       ['followExample', '“那明天呢？”', '“And tomorrow?”'],
@@ -164,6 +215,28 @@ window.__ModuleLoader__.load({
       ['skillForget', '移除草稿', 'Remove draft'],
       ['skillForgetConfirm', '移除「{name}」这份草稿？已装进技能库的副本不会自动删除。', 'Remove the “{name}” draft? An already-installed copy stays in your skill library.'],
       ['activityTitle', '最近动态', 'Activity'],
+      ['usageTitle', 'Token 用量', 'Token usage'],
+      ['usageByModel', '按模型统计', 'Usage by model'],
+      ['usagePeriod', '统计周期', 'Time range'],
+      ['usageToday', '今天', 'Today'],
+      ['usageWeek', '近 7 天', 'Last 7 days'],
+      ['usageMonth', '近 30 天', 'Last 30 days'],
+      ['usageAll', '累计', 'All time'],
+      ['usagePurpose', '用途', 'Purpose'],
+      ['usageAny', '全部用途', 'All purposes'],
+      ['usageTotal', '总 Token', 'Total tokens'],
+      ['usageInput', '总输入', 'Total input'],
+      ['usageUncached', '未缓存输入', 'Uncached input'],
+      ['usageCacheRead', '缓存读取', 'Cache reads'],
+      ['usageCacheWrite', '缓存写入', 'Cache writes'],
+      ['usageUnsplit', '旧版未拆分', 'Legacy input'],
+      ['usageOutput', '输出', 'Output'],
+      ['usageCalls', '模型调用', 'Model calls'],
+      ['usageCount', '{n} 次调用', '{n} calls'],
+      ['usageMissing', '有 {n} 次调用未返回用量，仅计入调用次数。', '{n} calls returned no usage and only count toward calls.'],
+      ['usageUnknown', '未上报', 'Unreported'],
+      ['usageNote', '缓存读写已计入总输入。语音对话统计回答模型的每次调用，不含语音识别和播报。', 'Cache reads and writes are included in total input. Voice chat counts each call to the chat model and excludes transcription and speech synthesis.'],
+      ['usageEmpty', '当前范围内没有模型调用。', 'No model calls for these filters.'],
       ['activityEmpty', '还没有动静。', 'Nothing yet.'],
       ['settingsTitle', '显示与作息', 'Display & routines'],
       ['settingsAutoExplore', '自动探索', 'Auto-explore'],
@@ -210,9 +283,15 @@ window.__ModuleLoader__.load({
       ['settingsMinutes', '{n} 分钟', '{n} minutes'],
       ['settingsMaxFiles', '每轮文件上限', 'Files per exploration'],
       ['settingsMaxFilesHint', '越少越轻，越多越容易翻到新东西。', 'Less is lighter; more finds more.'],
-      ['footMemory', '记忆文件：{path}', 'Memory file: {path}'],
-      ['footSkills', 'DSH 技能库：{path}', 'DSH skill library: {path}'],
-      ['footModel', 'AI 蒸馏模型：{model}', 'AI distill model: {model}'],
+      ['footMemory', '记忆文件', 'Memory file'],
+      ['footSkills', 'DSH 技能库', 'DSH skill library'],
+      ['footTitle', '模型概览', 'Model overview'],
+      ['footEdit', '修改模型配置', 'Edit models'],
+      ['footDefault', 'DSH 默认', 'DSH default'],
+      ['footUnset', '未配置', 'Not configured'],
+      ['footNoVoice', '待上传音色', 'Voice upload needed'],
+      ['footLocal', '本机', 'Local'],
+      ['footRemote', '远程', 'Remote'],
       ['footModelUnavailable', 'AI 蒸馏现在不可用', 'AI distill is unavailable right now'],
       ['copy', '复制路径', 'Copy path'],
       ['copied', '路径已复制。', 'Path copied.'],
@@ -336,6 +415,35 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-tab[aria-pressed="true"]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 3px; background: currentColor; border-radius: 2px; }
 .dyx-count { padding: 1px 6px; border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; background: var(--tint); }
 .dyx-toolbar .dyx-btn { color: var(--blue); }
+.dyx-toolbar .dyx-tabs { max-width: 100%; flex-wrap: wrap; row-gap: 0; }
+.dyx-toolbar .dyx-tab { white-space: nowrap; }
+.dyx-usage { font-variant-numeric: tabular-nums; }
+.dyx-usage-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 20px 0 14px; }
+.dyx-usage-head h2 { font-size: 16px; margin: 0 auto 0 0; font-weight: 620; }
+.dyx-usage-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.dyx-usage-filters .dyx-select { padding: 6px 9px; font-size: 13px; min-height: 32px; }
+.dyx-usage-overview { border-radius: 14px; background: var(--tint); padding: 18px 22px; }
+.dyx-usage-totals { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 14px; margin: 0; }
+.dyx-usage-totals dt { color: var(--muted); font-size: 12px; }
+.dyx-usage-totals dd { margin: 3px 0 0; font-size: clamp(18px, 2.6cqi, 24px); letter-spacing: -.025em; line-height: 1.3; font-weight: 630; }
+.dyx-usage-totals > div:first-child dd { color: var(--blue); }
+.dyx-usage-input { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--muted); font-size: 12px; }
+.dyx-usage-input b { color: var(--ink); font-weight: 550; margin-left: 5px; }
+.dyx-usage-overview .dyx-usage-input { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; font-size: 13px; gap: 6px 28px; }
+.dyx-usage .dyx-entry summary .dyx-usage-input { grid-column: 1 / -1; }
+.dyx-usage-detail .dyx-usage-input { grid-column: 1 / -1; }
+.dyx-usage .dyx-entry summary { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 14px; }
+.dyx-usage .dyx-track { grid-column: 1 / -1; }
+.dyx-usage-number { text-align: right; font-weight: 620; font-size: 16px; }
+.dyx-usage-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; font-weight: 400; }
+.dyx-usage-detail { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 14px; font-size: 13px; }
+.dyx-usage-detail:nth-child(odd) { background: var(--tint); border-radius: 9px; }
+@container (max-width: 620px) {
+  .dyx-usage-overview { padding: 14px 16px; }
+  .dyx-usage-totals { grid-template-columns: 1fr 1fr; }
+  .dyx-usage-input, .dyx-usage-overview .dyx-usage-input { gap: 4px 12px; }
+  .dyx-usage .dyx-entry summary { gap: 6px 9px; }
+}
 .dyx-card { padding: 22px 24px; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; }
 .dyx-banner-stack + .dyx-card, .dyx-model-box { margin-top: 16px; }
 .dyx-section-title { margin: 0 0 14px; font-size: 16px; font-weight: 620; }
@@ -459,8 +567,22 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
   border-color: var(--line); box-shadow: none; opacity: 1;
 }
 .dyx-speech-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; width: 320px; max-width: 100%; }
+.dyx-model-box .dyx-role .dyx-speech-edit .dyx-select { flex: 1 1 120px; width: 0; min-width: 0; }
 .dyx-speech-edit .dyx-input { flex: 1 1 120px; width: 0; }
 .dyx-speech-edit .dyx-btn { min-height: 36px; }
+.dyx-output-source { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 9px; gap: 3px; width: fit-content; background: var(--line); }
+.dyx-output-source button { min-width: 76px; min-height: 29px; color: var(--muted); }
+.dyx-output-source [aria-pressed="true"] { color: var(--blue); background: var(--surface); box-shadow: 0 1px 2px #0001; border-radius: 7px; }
+.dyx-output-editor { margin: 4px 0 12px; font-size: 13px; }
+.dyx-output-buttons, .dyx-output-address { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+.dyx-output-buttons .dyx-mini { margin-right: auto; order: -1; }
+.dyx-output-form { display: grid; gap: 10px; background: var(--dsw-alias-bg-layer-2, var(--tint)); border-radius: 10px; padding: 14px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.dyx-output-field { display: grid; gap: 5px; grid-template-columns: minmax(0,1fr); min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.dyx-output-field input, .dyx-output-field .dyx-select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.dyx-output-address .dyx-output-field { flex: 1 1 190px; }
+.dyx-output-address .dyx-btn { min-height: 36px; }
+.dyx-output-voice { flex: 1; padding: 8px 12px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2, var(--tint)); }
+.dyx-output-error { margin: 2px 0 8px; font-size: 12px; color: var(--dsw-alias-state-error-primary); }
 .dyx-hints { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .dyx-hint { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: var(--tint); color: var(--blue); font-size: 12px; max-width: 100%; overflow-wrap: anywhere; }
 .dyx-hint small { font-size: 11px; }
@@ -510,9 +632,29 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-log-text { min-width: 0; color: var(--dsw-alias-label-primary); word-break: break-word; }
 .dyx-log-row.is-warn .dyx-log-text { color: var(--dsw-alias-state-warn-primary); }
 .dyx-log-row.is-error .dyx-log-text { color: var(--dsw-alias-state-error-primary); }
-.dyx-foot { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 7px; }
-.dyx-foot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); }
-.dyx-foot-path { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; word-break: break-all; }
+.dyx-foot { margin-top: 20px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.dyx-foot-paths, .dyx-foot dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; }
+.dyx-foot-paths { grid-template-columns: max-content minmax(0, 1fr) auto; align-items: center; row-gap: 4px; padding: 12px 0; border-block: 1px solid var(--line); }
+.dyx-foot-path { font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.dyx-foot .dyx-config-title { margin: 10px 0; color: var(--ink); }
+.dyx-foot .dyx-config-title h2 { font-size: 14px; font-weight: 620; }
+.dyx-foot-models { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.dyx-foot dl { min-width: 0; }
+.dyx-foot dl + dl { padding-left: 20px; border-left: 1px solid var(--line); }
+.dyx-foot dd { margin: 0; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.dyx-foot-note { color: var(--muted); }
+@container (max-width: 820px) {
+  .dyx-foot-models { grid-template-columns: 1fr; gap: 12px; }
+  .dyx-foot dl { grid-template-columns: 7em minmax(0, 1fr); }
+  .dyx-foot dl + dl { padding: 12px 0 0; border: none; border-top: 1px solid var(--line); }
+}
+@container (max-width: 480px) {
+  .dyx-foot-paths { grid-template-columns: 1fr auto; gap: 0 8px; }
+  .dyx-foot-path { grid-column: 1 / -1; margin-bottom: 8px; }
+  .dyx-foot-paths button { grid-column: 2; grid-row: 1; }
+  .dyx-foot-paths button:last-child { grid-row: 3; }
+  .dyx-foot dl { grid-template-columns: 6em minmax(0, 1fr); column-gap: 10px; }
+}
 .dyx-skeleton { height: 132px; margin-bottom: 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); animation: dyx-pulse 1.6s ease-in-out infinite; }
 .dyx-loading-card { padding: 34px 20px; text-align: center; }
 .dyx-loading-card .dyx-empty { margin-bottom: 14px; }
@@ -698,9 +840,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       return api('/pet');
     }
 
-    async function runAction(action, payload) {
+    async function runAction(action, payload, signal) {
       return api('/action', {
-        method: 'POST',
+        method: 'POST', signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...(payload || {}) }),
       });
@@ -996,6 +1138,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       layers: 'm12 2 10 5-10 5L2 7z M2 12l10 5 10-5 M2 17l10 5 10-5',
       spark: 'M10 4c1.4 7 2.4 8 9 9-6.6 1-7.6 2-9 9-1.4-7-2.4-8-9-9 6.6-1 7.6-2 9-9z M19 2v6m-3-3h6',
       activity: 'M2 12h5l3-9 4 18 3-9h5',
+      usage: 'M4 3v17h17 M9 15v-4m5 4V4m5 11V8',
       shield: 'M12 2Q8 5 3.5 5v6Q4 18 12 22q8-4 8.5-11V5Q16 5 12 2z M8.5 11.5l2.5 2.6 5-5',
       plus: 'M12 5v14M5 12h14',
       trash: 'M3 6h18M9 6V3h6v3m4 0-1 14a2 2 0 0 1-2 1H8a2 2 0 0 1-2-1L5 6m5 4v7m4-7v7',
@@ -1040,6 +1183,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       );
     }
 
+    const OUTPUT_PLUGIN = '@deepseek-ai/dsh-read-aloud-bundle';
     const VOICE_PLUGIN = '@deepseek-ai/dsh-experimental-voice-input-bundle';
     const SENSE_ID = 'sensevoice-local';
 
@@ -1068,24 +1212,28 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         }
         return { status: 'manage' };
       }
+      return setupBundle(manager, VOICE_PLUGIN, ['speech-to-text', 'speech-to-text-sensevoice'], requested);
+    }
+
+    async function setupBundle(manager, bundle, components, requested) {
       if (!manager) return { status: 'manage' };
-      const listing = await manager.listBundles({ names: [VOICE_PLUGIN] });
-      const pkg = listing.ok && listing.value.find(item => item.name === VOICE_PLUGIN);
+      const listing = await manager.listBundles({ names: [bundle] });
+      const pkg = listing.ok && listing.value.find(item => item.name === bundle);
       if (!pkg?.official || pkg.readOnlyReason || pkg.error) return { status: 'manage' };
       let status, enable;
       if (pkg.availability === 'missing' && pkg.installTarget) {
         const { spec, version } = pkg.installTarget;
         status = 'install';
         enable = () => manager.installBundle(spec, {
-          enabled: true, saveExact: true, expected: { name: VOICE_PLUGIN, version },
+          enabled: true, saveExact: true, expected: { name: bundle, version },
         });
       } else if (pkg.availability !== 'missing' && !pkg.enabled) {
         status = 'start';
-        enable = () => manager.setBundleEnabled(VOICE_PLUGIN, true);
+        enable = () => manager.setBundleEnabled(bundle, true);
       } else {
         // A user can turn off a single component of an otherwise enabled bundle.
         const plugins = await manager.listPlugins();
-        const row = pkg.rows?.find(item => ['speech-to-text', 'speech-to-text-sensevoice'].includes(item.rowId)
+        const row = pkg.rows?.find(item => components.includes(item.rowId)
           && item.entryId && plugins.ok && plugins.value.some(entry =>
             entry.entryId === item.entryId && !entry.enabled && !entry.readOnlyReason));
         if (!row) return { status: 'manage' };
@@ -1102,7 +1250,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       return { status: 'starting' };
     }
 
-    function SpeechSetup({ t, inspect, openPlugin, refresh, busy }) {
+    function SpeechSetup({ t, inspect, openPlugin, refresh, busy, output = false }) {
       const [setup, setSetup] = useState({ status: 'checking' });
       const [running, setRunning] = useState(false);
       const { status, progress } = setup;
@@ -1139,16 +1287,186 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       const action = { install: 'speechInstall', model: 'speechInstall', start: 'speechStart',
         component: 'speechStart', retry: 'speechRetry', error: 'speechRetry',
         restart: 'speechManage', manage: 'speechManage' }[status];
+      const hint = output && ['install', 'start', 'component'].includes(status) ? 'outputSetup'
+        : output && status === 'manage' ? 'outputManage' : 'setup_' + status;
       return h('div', { className: 'dyx-speech-setup' },
         h('div', { className: 'dyx-setting-copy', role: 'status' },
-          h('strong', null, t('speechPlugin')),
+          h('strong', null, t(output ? 'outputPlugin' : 'speechPlugin')),
           h('div', { className: 'dyx-toggle-hint' },
-            t('setup_' + (running ? 'running' : status)), status === 'downloading' && progress != null ? ' ' + progress + '%' : null)),
+            t(running ? 'setup_running' : hint), status === 'downloading' && progress != null ? ' ' + progress + '%' : null)),
         !pending && action && (action !== 'speechManage' || openPlugin)
           ? h('button', { type: 'button', className: 'dyx-btn is-small', disabled: busy || running, onClick: activate },
               t(running ? 'speechWorking' : action)) : null,
         status === 'error' && openPlugin ? h('button', { type: 'button', className: 'dyx-mini', onClick: openPlugin }, t('speechManage')) : null
       );
+    }
+
+    // Normalize locally so only a bounded mono WAV, without file metadata, leaves the form.
+    async function referenceAudio(file, message) {
+      if (!file || file.size > 16 * 1024 * 1024) throw new Error(message);
+      const ctx = new OfflineAudioContext(1, 1, 24000);
+      const decoded = await ctx.decodeAudioData(await file.arrayBuffer()).catch(() => null);
+      if (!decoded || decoded.duration < 1 || decoded.duration > 30) throw new Error(message);
+      const mixer = new OfflineAudioContext(1, decoded.length, 24000);
+      const source = mixer.createBufferSource();
+      source.buffer = decoded;
+      source.connect(mixer.destination);
+      source.start();
+      const samples = (await mixer.startRendering()).getChannelData(0);
+      const bytes = new Uint8Array(44 + 2 * samples.length);
+      const view = new DataView(bytes.buffer);
+      const tag = (offset, value) => bytes.set(new TextEncoder().encode(value), offset);
+      tag(0, 'RIFF'); tag(8, 'WAVEfmt '); tag(36, 'data');
+      for (const [offset, value] of [[4, bytes.length - 8], [16, 16], [24, 24000], [28, 48000], [40, bytes.length - 44]]) {
+        view.setUint32(offset, value, true);
+      }
+      for (const [offset, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) view.setUint16(offset, value, true);
+      for (let i = 0; i < samples.length; i++) view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 32767, true);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return btoa(binary);
+    }
+
+    function OutputEditor({ current, t, busy, refresh }) {
+      const [mode, setMode] = useState('');
+      const [remote, setRemote] = useState(false);
+      const [providers, setProviders] = useState([]);
+      const [provider, setProvider] = useState('');
+      const [apiKey, setApiKey] = useState('');
+      const [voiceIds, setVoiceIds] = useState('');
+      const [address, setAddress] = useState('');
+      const [model, setModel] = useState('');
+      const [catalog, setCatalog] = useState(null);
+      const names = catalog?.models || [];
+      const automatic = catalog?.voices?.[names.indexOf(model)]?.length || catalog?.uploads?.[names.indexOf(model)];
+      const [name, setName] = useState('');
+      const [transcript, setTranscript] = useState('');
+      const [file, setFile] = useState(null);
+      const [running, setRunning] = useState(false);
+      const [error, setError] = useState('');
+      const locked = busy || running;
+      const reset = (cloud, id = '') => {
+        setRemote(cloud); setProvider(id); setApiKey(''); setVoiceIds('');
+        setAddress(providers.find(item => item.id === id)?.address || '');
+        setCatalog(null); setModel(''); setError('');
+      };
+      const open = value => {
+        reset(false); setMode(value); setFile(null); setName(''); setTranscript('');
+        if (value === 'add') {
+          runAction('outputProviders').then(result => setProviders(result.providers || [])).catch(() => setProviders([]));
+        }
+      };
+      const run = async action => {
+        if (locked) return;
+        if (action === 'remove' && !window.confirm(t('outputRemoveConfirm', { name: current.name }))) return;
+        const endpoint = address.trim();
+        if (action === 'add' && remote && !window.confirm(t('outputConfirm', { name: endpoint }))) return;
+        if (action === 'upload' && current.remote && !window.confirm(t('outputProviderUpload', { address: current.address }))) return;
+        const details = { address: endpoint, ...(remote && { source: 'provider', provider, apiKey: apiKey.trim() }) };
+        setRunning(true);
+        setError('');
+        try {
+          if (action === 'list') {
+            const result = await runAction('listOutputs', details);
+            setCatalog(result);
+            setVoiceIds('');
+            setModel('');
+            return;
+          }
+          if (action === 'upload') {
+            const audio = await referenceAudio(file, t('outputAudioError'));
+            await api('/voice-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: current.id, name: name.trim(), transcript: transcript.trim(), audio, confirmedAddress: current.address }) });
+          } else if (action === 'remove') {
+            await runAction('removeOutput', { id: current.id });
+          } else {
+            await runAction('addOutput', { ...details, model: model.trim(),
+              ...(remote && { voiceIds: voiceIds.trim(), confirmedAddress: endpoint,
+                checkUpload: catalog?.uploads?.[names.indexOf(model)] === true }) });
+          }
+          await refresh();
+          open('');
+        } catch (e) { setError(getError(e)); }
+        finally { setRunning(false); }
+      };
+      const button = (key, fn, disabled, primary = false) => h('button', { type: 'button',
+        className: cx('dyx-btn is-small', primary && 'is-primary'), disabled: locked || disabled,
+        onClick: fn }, t(primary && running ? 'speechWorking' : key));
+      const field = (label, element) => h('label', { className: 'dyx-output-field' }, t(label), element);
+      const input = (value, set, placeholder, maxLength) => h('input', { className: 'dyx-input', value, placeholder,
+        maxLength, disabled: locked, autoComplete: 'off', onChange: e => set(e.target.value) });
+      const upload = mode === 'upload';
+      return h('div', { className: 'dyx-output-editor' },
+        !mode ? h('div', { className: 'dyx-output-buttons' },
+          button('outputAdd', () => open('add')),
+          current?.upload ? button('outputUpload', () => open('upload')) : null,
+          current?.address ? h('button', { type: 'button', className: 'dyx-mini is-danger', disabled: locked,
+            onClick: () => run('remove') }, t('outputRemove')) : null)
+        : h('div', { className: 'dyx-output-form' },
+          h('strong', null, t(upload ? 'outputUpload' : 'outputAdd')),
+          upload ? h(React.Fragment, null,
+            h('div', { className: 'dyx-toggle-hint' }, t('outputUploadHelp', { address: current.address })),
+            field('outputName', input(name, setName, t('outputNameExample'), 40)),
+            field('outputAudio', h('input', { type: 'file', accept: 'audio/*', disabled: locked,
+              onChange: e => setFile(e.target.files?.[0]) })),
+            field('outputTranscript', input(transcript, setTranscript, t('outputTranscriptHelp'), 500)))
+          : h(React.Fragment, null,
+            h('div', { className: 'dyx-output-source', role: 'group', 'aria-label': t('outputOrigin') },
+              [false, true].map(cloud => h('button', { type: 'button', key: String(cloud), className: 'dyx-mini',
+                'aria-pressed': remote === cloud, disabled: locked, onClick: () => { if (remote !== cloud) reset(cloud); } },
+                t(cloud ? 'outputProvider' : 'outputLocalService')))),
+            remote ? field('outputProviderPick', h('select', { 'aria-label': t('outputProviderPick'), className: 'dyx-select', value: provider, disabled: locked,
+              onChange: e => reset(true, e.target.value) },
+              h('option', { value: '' }, t('outputProviderCustom')),
+              providers.map(item => h('option', { key: item.id, value: item.id }, 'DSH · ' + item.name)))) : null,
+            h('div', { className: 'dyx-toggle-hint' }, t(!remote ? 'outputAddressHelp' : provider ? 'outputProviderBound' : 'outputProviderHint')),
+            remote && !provider ? field('outputKey', h('input', { type: 'password', className: 'dyx-input',
+              autoComplete: 'new-password', disabled: locked, value: apiKey, maxLength: 4096, placeholder: t('outputKeyHint'),
+              onChange: e => { setApiKey(e.target.value); setCatalog(null); } })) : null,
+            h('div', { className: 'dyx-output-address' },
+              field('outputAddress', h('input', { className: 'dyx-input', value: address, disabled: locked, readOnly: !!provider,
+                placeholder: remote ? 'https://api.example.com/v1' : 'http://127.0.0.1:8083/v1', maxLength: 512,
+                onChange: e => { setAddress(e.target.value); setCatalog(null); setModel(''); setVoiceIds(''); } })),
+              button('outputFetch', () => run('list'), !address.trim())),
+            field('outputModelName', names.length
+              ? h('select', { 'aria-label': t('outputModelName'), className: 'dyx-select', value: model, disabled: locked, onChange: e => {
+                  setVoiceIds('');
+                  if (e.target.value === '#manual') { setCatalog(null); setModel(''); }
+                  else setModel(e.target.value);
+                } }, h('option', { value: '' }, t('outputPick')),
+                remote ? h('option', { value: '#manual' }, t('outputManual')) : null,
+                names.map(value => h('option', { key: value, value }, value)))
+              : input(model, setModel, t(remote ? 'outputProviderModel' : 'outputTypeModel'), 160)),
+            remote ? field('outputVoiceIds', input(voiceIds, setVoiceIds, t(automatic ? 'outputAutoVoice' : 'outputVoiceExample'), 2048)) : null),
+          h('div', { className: 'dyx-output-buttons' },
+            button('outputCancel', () => open('')),
+            button(upload ? 'outputUploadSave' : 'outputAddSave', () => run(mode),
+              upload ? !name.trim() || !transcript.trim() || !file : !address.trim() || !model.trim() || (remote && !automatic && !voiceIds.trim()), true))),
+        error ? h('div', { className: 'dyx-output-error', role: 'alert' }, error) : null
+      );
+    }
+
+    function OutputPreview({ t, id, disabled, onError }) {
+      const [playing, setPlaying] = useState(false);
+      const request = useRef(null);
+      useEffect(() => () => request.current?.abort(), []);
+      const preview = async () => {
+        if (request.current) return request.current.abort();
+        const controller = new AbortController();
+        request.current = controller;
+        setPlaying(true);
+        onError('');
+        try {
+          await runAction('previewOutput', { expectedOutput: id }, controller.signal);
+        } catch (error) {
+          if (!controller.signal.aborted) onError(getError(error));
+        } finally {
+          request.current = null;
+          setPlaying(false);
+        }
+      };
+      return h('button', { type: 'button', className: 'dyx-btn is-small', disabled: disabled && !playing,
+        onClick: preview }, t(playing ? 'outputPlaying' : 'outputPreview'));
     }
 
     function SpeechEditor({ field, t, settings, busy, execute }) {
@@ -1191,11 +1509,139 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       );
     }
 
+    function TokenUsage({ usage, t }) {
+      const [period, setPeriod] = useState('all');
+      const [purpose, setPurpose] = useState('all');
+      const purposes = { all: 'usageAny', voice: 'voiceModel', distill: 'actionsAi', story: 'desktopModel', chatter: 'chatterModel' };
+      const periods = { today: 'usageToday', week: 'usageWeek', month: 'usageMonth', all: 'usageAll' };
+      const filter = (label, entries, value, change) => h('select', {
+        className: 'dyx-select', 'aria-label': t(label), value, onChange: e => change(e.target.value),
+      }, Object.entries(entries).map(([key, title]) => h('option', { key, value: key }, t(title))));
+      const rows = purpose === 'all' ? usage[period] : usage[period]
+        .filter(row => row.byPurpose[purpose])
+        .map(row => ({ ...row, ...row.byPurpose[purpose], byPurpose: { [purpose]: row.byPurpose[purpose] } }))
+        .sort((a, b) => b.total - a.total);
+      const sums = { input: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, total: 0, calls: 0, missing: 0 };
+      for (const row of rows) for (const key of Object.keys(sums)) sums[key] += row[key] ?? 0;
+      const fmt = n => n.toLocaleString();
+      const known = row => row.calls > row.missing;
+      const tokens = (row, key) => known(row) ? fmt(row[key]) : '—';
+      const inputBreakdown = row => {
+        if (!known(row)) return null;
+        const { input, uncached = 0, cacheRead = 0, cacheWrite = 0 } = row;
+        const legacy = input - uncached - cacheRead - cacheWrite;
+        const parts = legacy && legacy === input ? [] : [
+          ['usageUncached', uncached], ['usageCacheRead', cacheRead], ['usageCacheWrite', cacheWrite],
+        ];
+        if (legacy > 0) parts.push(['usageUnsplit', legacy]);
+        return h('span', { className: 'dyx-usage-input' }, parts.map(([key, n]) =>
+          h('span', { key }, t(key), h('b', null, fmt(n)))));
+      };
+      const meta = row => [
+        t('usageCount', { n: fmt(row.calls) }),
+        known(row) ? t('usageInput') + ' ' + fmt(row.input) : null,
+        known(row) ? t('usageOutput') + ' ' + fmt(row.output) : null,
+        row.missing ? t('usageUnknown') + ' ' + fmt(row.missing) : null,
+      ].filter(Boolean).join(' · ');
+      return h('section', { className: 'dyx-usage', 'aria-label': t('usageTitle') },
+        h('div', { className: 'dyx-usage-head' },
+          h('h2', null, t('usageByModel')),
+          h('div', { className: 'dyx-usage-filters' },
+            filter('usagePurpose', purposes, purpose, setPurpose),
+            filter('usagePeriod', periods, period, setPeriod))),
+        h('div', { className: 'dyx-usage-overview' },
+          h('dl', { className: 'dyx-usage-totals' },
+            [['total', 'usageTotal'], ['input', 'usageInput'], ['output', 'usageOutput'], ['calls', 'usageCalls']]
+              .map(([key, label]) => h('div', { key }, h('dt', null, t(label)),
+                h('dd', null, key === 'calls' || !rows.length ? fmt(sums[key]) : tokens(sums, key))))),
+          inputBreakdown(sums)),
+        sums.missing ? h('p', { className: 'dyx-actions-note' }, t('usageMissing', { n: fmt(sums.missing) })) : null,
+        !rows.length ? h('div', { className: 'dyx-empty' }, t('usageEmpty')) : rows.map(row => {
+          const share = sums.total ? row.total * 100 / sums.total : 0;
+          const percentage = share > 0 && share < 0.1 ? '<0.1%' : Number(share.toFixed(1)) + '%';
+          return h('details', { key: JSON.stringify([row.provider, row.model]), className: 'dyx-entry' },
+            h('summary', null,
+              h('span', { className: 'dyx-entry-intro' },
+                h('span', { className: 'dyx-entry-title' }, row.model),
+                h('span', { className: 'dyx-usage-meta' }, row.provider, ' · ', t('usageCount', { n: fmt(row.calls) }))),
+              h('span', { className: 'dyx-usage-number' }, tokens(row, 'total'),
+                h('span', { className: 'dyx-usage-meta' }, known(row) ? percentage : t('usageUnknown'))),
+              icon('down', 15),
+              inputBreakdown(row),
+              h('span', { className: 'dyx-track', 'aria-hidden': true }, h('span', { style: { width: share + '%' } }))),
+            h('div', { className: 'dyx-entry-body' },
+              Object.entries(row.byPurpose).sort((a, b) => b[1].total - a[1].total).map(([key, value]) =>
+                h('div', { className: 'dyx-usage-detail', key },
+                  h('span', null, t(purposes[key]), h('span', { className: 'dyx-usage-meta' }, meta(value))),
+                  h('strong', null, tokens(value, 'total')), inputBreakdown(value)))));
+        }),
+        h('p', { className: 'dyx-actions-note' }, t('usageNote'))
+      );
+    }
+
+    const localRecognizers = [['apple', 'engineApple', 'appleSetup'], ['sensevoice', 'engineSense', 'senseSetup'],
+      ['whisper', 'engineWhisper', 'whisperSetup']];
+
+    function SettingsFooter({ state, t, copyPath, edit }) {
+      const { settings = {}, recognizers, outputModels = [] } = state;
+      const output = outputModels.find(item => settings.speechOutput?.startsWith(item.id + ':'));
+      const voice = output?.voices.find(item => item.id === settings.speechOutput);
+      const unset = t('footUnset');
+      const unavailable = t('recognizerUnavailable');
+      const row = (key, value, note) => h(React.Fragment, { key },
+        h('dt', null, t(key)), h('dd', null, value, note && h('span', { className: 'dyx-foot-note' }, ' · ', note)));
+      const textModel = (field, label) => {
+        const key = settings[field];
+        if (key === 'off') return row(label, t(field === 'desktopModel' ? 'desktopRandom' : 'voiceDisabled'));
+        if (key === 'follow') return row(label, t('follow'));
+        const info = field === 'distillModel' ? state.model : key === 'default' ? state.defaultModel : null;
+        if (info?.available) return row(label, info.provider + '/' + info.model, key === 'default' && t('footDefault'));
+        if (info?.error) return row(label, info.error);
+        if (key === 'default') return row(label, t('modelDefault'));
+        return row(label, key?.startsWith('dsh:') ? key.slice(4) : unavailable);
+      };
+      const recognition = field => {
+        const key = settings[field];
+        const local = localRecognizers.find(([id]) => id === key);
+        if (local) return row(field, t(local[1]), recognizers?.[key] === false && unavailable);
+        const remote = recognizers?.remote?.find(item => item.key === key);
+        return row(field, remote ? t('remoteSpeech', { name: remote.name }) : key ? t('missingSpeech', { id: key.slice(6) }) : unset,
+          remote && !remote.ready && t(remote.needsLogin ? 'needLogin' : 'recognizerUnavailable'));
+      };
+      const location = output && t(output.remote ? 'footRemote' : 'footLocal');
+      const host = output?.address && (output.remote || outputModels.some(m => m !== output && m.name === output.name))
+        ? new URL(output.address).host : '';
+      const source = output && [location, host, !output.ready && unavailable].filter(Boolean).join(' · ');
+      const missingOutput = settings.speechOutput ? unavailable : unset;
+      const missingVoice = output?.upload && !output.voices.length ? t('footNoVoice') : missingOutput;
+      return h('footer', { className: 'dyx-foot' },
+        h('div', { className: 'dyx-foot-paths' },
+          [['footMemory', state.dataDir + '/MEMORY.md'], ['footSkills', state.skillsDir]].map(([key, path]) =>
+            h(React.Fragment, { key }, h('span', null, t(key)), h('code', { className: 'dyx-foot-path' }, path),
+              h('button', { type: 'button', className: 'dyx-mini', 'aria-label': t('copy') + ': ' + path,
+                onClick: () => copyPath(path) }, t('copy'))))),
+        h('div', { className: 'dyx-config-title' },
+          h('h2', null, t('footTitle')),
+          edit && h('button', { type: 'button', className: 'dyx-link', onClick: edit }, t('footEdit'))),
+        h('div', { className: 'dyx-foot-models' },
+          h('dl', null, textModel('distillModel', 'modelLabel'),
+            edit && textModel('desktopModel', 'desktopModel'),
+            edit && textModel('chatterModel', 'chatterModel'),
+            edit && textModel('voiceModel', 'voiceAnswer')),
+          edit && h('dl', null,
+            recognition('wakeRecognizer'), recognition('followupRecognizer'),
+            row('outputModel', output?.name || missingOutput, source),
+            row('outputVoice', voice?.label || missingVoice)))
+      );
+    }
+
     function FishPage(props) {
       const t = props.t;
       const [state, setState] = useState(null);
       const [loadError, setLoadError] = useState('');
       const [actionError, setActionError] = useState('');
+      const [previewError, setPreviewError] = useState('');
+      useEffect(() => setPreviewError(''), [state?.settings?.speechOutput]);
       const [notice, setNotice] = useState('');
       const [warning, setWarning] = useState('');
       const [pending, setPending] = useState('');
@@ -1416,14 +1862,11 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       const visibleSkills = showAllSkills ? skills : skills.slice(0, 4);
       const intervals = Array.from(new Set([5, 15, 30, 60, 120, Number(settings.intervalMin) || 15])).sort((a, b) => a - b);
       const fileOptions = Array.from(new Set([3, 6, 10, 15, Number(settings.maxFilesPerExplore) || 6])).sort((a, b) => a - b);
-      const modelText = state.model && state.model.available
-        ? t('footModel', { model: `${state.model.provider}/${state.model.model}` })
-        : t('footModelUnavailable') + (state.model && state.model.error ? `（${state.model.error}）` : '');
-
       const tabs = [
         ['roots', 'folder', 'rootsTitle'],
         ['memory', 'book', 'memoryTitle'],
         ['skills', 'box', 'skillTitle'],
+        ...(state.tokenUsage ? [['usage', 'usage', 'usageTitle']] : []),
         ['activity', 'activity', 'activityTitle'],
       ];
       const stats = [
@@ -1475,9 +1918,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         const remote = ready.remote || [];
         const cloud = value?.startsWith('cloud:');
         const warning = field === 'wakeRecognizer' ? 'remoteWakeHint' : 'remoteFollowHint';
-        const local = [['apple', 'engineApple', 'appleSetup'], ['sensevoice', 'engineSense', 'senseSetup'],
-          ['whisper', 'engineWhisper', 'whisperSetup']];
-        const selected = local.find(([key]) => key === value);
+        const selected = localRecognizers.find(([key]) => key === value);
         const missing = cloud && !remote.some(item => item.key === value);
         const change = event => {
           const key = event.target.value;
@@ -1495,7 +1936,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
           h('select', { className: 'dyx-select', 'aria-label': t(field), value, disabled: busy, onChange: change },
             missing ? h('option', { value, disabled: true }, t('missingSpeech', { id: value.slice(6) })) : null,
             h('optgroup', { label: t('recognitionLocal') },
-              options(local.map(([key, label]) => [key, t(label) + (ready[key] ? '' : ' · ' + t('recognizerUnavailable')), !ready[key]]))),
+              options(localRecognizers.map(([key, label]) => [key, t(label) + (ready[key] ? '' : ' · ' + t('recognizerUnavailable')), !ready[key]]))),
             h('optgroup', { label: t('recognitionRemote') },
               remote.length ? options(remote.map(item => [item.key, t('remoteSpeech', { name: item.name }) +
                 (item.ready ? '' : ' · ' + t(item.needsLogin ? 'needLogin' : 'recognizerUnavailable')), !item.ready]))
@@ -1532,6 +1973,59 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       };
       const catalogMessage = catalogStatus.error || (catalogStatus.failed ? t('modelPartial')
         : catalogStatus.loaded && !catalog.length ? t('modelEmpty') : '');
+      const renderOutput = step => {
+        const models = state.outputModels;
+        if (!models) return null;
+        const id = settings.speechOutput;
+        const current = models.find(item => id?.startsWith(item.id + ':'));
+        const change = (model, speechOutput) => {
+          if (!model?.ready || speechOutput === id) return;
+          setPreviewError('');
+          if (model.remote && model !== current) {
+            if (!window.confirm(t('outputConfirm', { name: model.address || model.name }))) return;
+            return execute('updateSettings', { settings: { speechOutput }, confirmedSpeech: { speechOutput } }, () => t('toastSaved'));
+          }
+          updateSettings({ speechOutput });
+        };
+        const selectModel = event => {
+          const model = models.find(item => item.id === event.target.value);
+          if (model) change(model, model.preferred || model.voices[0]?.id || model.id + ':');
+        };
+        const group = (label, items) => items.length ? h('optgroup', { label: t(label) }, options(items.map(model => [
+          model.id, model.name + (model.address && models.some(other => other !== model && other.name === model.name) ? ' · ' + new URL(model.address).host : '') + (model.ready ? '' : ' · ' + t(model.needsLogin ? 'needLogin' : 'recognizerUnavailable')), !model.ready,
+        ]))) : null;
+        const hint = !id ? t('outputEmpty') : !current?.ready ? t('outputUnavailable')
+          : current.remote ? t('outputRemote', { name: current.address || current.name }) : !current.voices.length ? t('outputNeedsVoice')
+          : current.address || t('outputDsh');
+        const copy = (label, description) => h('div', { className: 'dyx-setting-copy' }, t(label),
+          h('div', { className: 'dyx-toggle-hint' }, description));
+        return step(4, 'outputStep', null,
+          h('div', { className: 'dyx-setting-row dyx-role' },
+            copy('outputModel', hint),
+            h('select', { className: 'dyx-select', 'aria-label': t('outputModel'), value: current?.id || '', title: current?.name, disabled: busy || !models.length, onChange: selectModel },
+              !current ? h('option', { value: '', disabled: true }, id ? t('missingSpeech', { id }) : t('outputPick')) : null,
+              group('outputLocal', models.filter(model => !model.remote)),
+              group('outputCloud', models.filter(model => model.remote)))),
+          current?.voices.length ? h('div', { className: 'dyx-setting-row dyx-role' },
+            copy('outputVoice', t('outputHint')),
+            h('div', { className: 'dyx-speech-edit' },
+              current.voices.length === 1
+                ? h('span', { className: 'dyx-output-voice' }, current.voices[0].label)
+                : h('select', { className: 'dyx-select', 'aria-label': t('outputVoice'), value: id,
+                    disabled: busy || !current.ready, onChange: event => change(current, event.target.value) },
+                    options(current.voices.map(voice => [voice.id, voice.label]))),
+              h(OutputPreview, { key: id, id, t, disabled: busy || !current.ready, onError: setPreviewError }))) : null,
+          h(OutputEditor, { key: current?.id || 'new', current, t, busy, refresh: refreshState }),
+          previewError ? h('div', { className: 'dyx-output-error', role: 'alert' }, previewError) : null,
+          models.some(model => model.needsLogin) ? h('div', { className: 'dyx-speech-setup' },
+            h('span', { className: 'dyx-setting-copy' }, t('outputPlugin') + ' · ' + t('needLogin')),
+            props.openOutputPlugin ? h('button', { type: 'button', className: 'dyx-btn is-small',
+              onClick: props.openOutputPlugin }, t('speechManage')) : null) : null,
+          !models.some(model => model.id.startsWith('dsh:')) && props.outputSetup
+            ? h(SpeechSetup, { t, output: true, inspect: props.outputSetup, openPlugin: props.openOutputPlugin, refresh: refreshState, busy }) : null
+        );
+      };
+
       const renderVoiceConfig = () => {
         const answer = modelRow('voiceModel', 'voiceAnswer', 'voiceHint', [['off', t('voiceDisabled')]]);
         const memory = h(Toggle, {
@@ -1567,7 +2061,8 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
             step(2, 'followStep', t('followExample'),
               recognizerRow('followupRecognizer', 'followupHint'),
               settings.followupRecognizer === 'apple' ? editor('followupAppleHints') : null, setupAtWake ? null : setup),
-            step(3, 'replyStep', null, answer, memory))
+            step(3, 'replyStep', null, answer, memory),
+            renderOutput(step))
         );
       };
 
@@ -1778,27 +2273,10 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
           desktopWanted && desktop?.running ? h('p', { className: 'dyx-actions-note' }, t('desktopVoice', { word: settings.wakeWord || 'DeepSeek' })) : null,
           !unified ? h('p', { className: 'dyx-actions-note' }, t('desktopReload')) : null
         ),
-        h('footer', { className: 'dyx-foot' },
-          h('div', { className: 'dyx-foot-row' },
-            h('span', null, t('footMemory', { path: '' }).replace(/[：:]\s*$/, '')),
-            h('span', { className: 'dyx-foot-path' }, `${state.dataDir}/MEMORY.md`),
-            h('button', {
-              type: 'button', className: 'dyx-mini',
-              'aria-label': `${t('copy')}: ${state.dataDir}/MEMORY.md`,
-              onClick: () => copyPath(`${state.dataDir}/MEMORY.md`),
-            }, t('copy'))
-          ),
-          h('div', { className: 'dyx-foot-row' },
-            h('span', null, t('footSkills', { path: '' }).replace(/[：:]\s*$/, '')),
-            h('span', { className: 'dyx-foot-path' }, state.skillsDir),
-            h('button', {
-              type: 'button', className: 'dyx-mini',
-              'aria-label': `${t('copy')}: ${state.skillsDir}`,
-              onClick: () => copyPath(state.skillsDir),
-            }, t('copy'))
-          ),
-          h('div', { className: 'dyx-foot-row' }, h('span', null, modelText))
-        ))
+        h(SettingsFooter, { state, t, copyPath, edit: unified ? event => {
+          event.currentTarget.closest('.dyx-page').scrollTop = 0;
+          setSettingsTab('profiles');
+        } : null }))
       );
 
       return h('div', { className: 'dyx-page' },
@@ -1842,7 +2320,8 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
                     icon(adding ? 'close' : 'plus'), t(adding ? 'cancel' : 'rootsAdd'))
                 : null
             ),
-            tab === 'roots' ? renderRoots() : tab === 'activity' ? renderLog() : renderLibrary(tab === 'memory')
+            tab === 'usage' && state.tokenUsage ? h(TokenUsage, { usage: state.tokenUsage, t })
+              : tab === 'roots' ? renderRoots() : tab === 'activity' ? renderLog() : renderLibrary(tab === 'memory')
           )
         )
       );
@@ -1858,10 +2337,11 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 
     function initialPosition() {
       try {
-        const raw = localStorage.getItem(POS_KEY);
+        const raw = localStorage.getItem(POS_KEY) ?? localStorage.getItem('dafeiyu-explorer.pet.position');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
+            if (!localStorage.getItem(POS_KEY)) localStorage.setItem(POS_KEY, raw);
             return clampPosition(parsed.x, parsed.y);
           }
         }
@@ -2040,6 +2520,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
           locale: NS,
           inject: () => ({
             t,
+            outputSetup: action => setupBundle(ctx.get?.('remote')?.pluginManager, OUTPUT_PLUGIN,
+              ['text-to-speech', 'text-to-speech-deepseek'], action),
+            openOutputPlugin: ctx.get?.('pluginNavigation') ? () => ctx.get('pluginNavigation')?.openBundle(OUTPUT_PLUGIN) : null,
             speechSetup: action => speechSetup(ctx, action),
             openVoicePlugin: ctx.get?.('pluginNavigation') ? () => ctx.get('pluginNavigation')?.openBundle(VOICE_PLUGIN) : null,
             openModels: ctx.get?.('settingsNavigation') ? () => ctx.get('settingsNavigation')?.open({ section: 'models' }) : null,

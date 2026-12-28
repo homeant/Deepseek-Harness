@@ -3,5 +3,5 @@
     - id: knowwhale
       name: knowwhale
       config:
-        dataDir: "~/.dsh/dafeiyu-explorer"
+        dataDir: "~/.dsh/knowwhale"
         skillsDir: "~/.dsh/skills"

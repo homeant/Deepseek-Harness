@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "KnowWhale",
-    "description": "KnowWhale uses the blue whale character from dsh-pet (assets from dsh-pet: no commercial use, public derivatives must credit dsh-pet). The whale plays different animations for idle, wandering, local sorting, AI thinking, celebration, and errors. Display location can be in-app, desktop-only, both, or hidden; the desktop pet is an independent always-on-top draggable window and requires an Electron runtime (by default ~/.dsh/electron). The main panel lets you add any number of read-only folders for KnowWhale to explore, then distill into local memories and skill drafts. No model is called by default. Distillation, stories, chatter and voice chat can each use a local or online model from the DSH catalog. Online requests may use quota. Auto-wander is on by default and can be turned off or rescheduled under Display & routines. Logs and distilled notes live in ~/.dsh/dafeiyu-explorer."
+    "description": "KnowWhale reads folders you add and turns notes into local memories and skill drafts. By default it explores every 15 minutes and uses local rules without calling a model. Optional DSH models can distill notes, plan pet stories and generate remarks. The macOS desktop pet supports a custom wake word, follow-up questions and memory recall. Configure recognition, chat and speech output separately. Online services may incur charges. The desktop pet requires Electron. Voice wake is off by default. Character assets by dsh-pet are for noncommercial use only. Public derivatives must credit dsh-pet."
   }
 }

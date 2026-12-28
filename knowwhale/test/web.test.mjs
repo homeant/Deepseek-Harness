@@ -114,13 +114,14 @@ test('search and fetch fail softly without a web service or provider error', asy
   await assert.rejects(() => service2.fetchWeb({ url: 'https://example.com' }), error => error.code === 'WEB_FETCH_FAILED')
 })
 
-test('dafeiyu tool exposes search and fetch actions', async () => {
+test('knowwhale tool exposes search and fetch actions', async () => {
   const dataDir = path.join(await makeTemp('dyx-web-data4-'), 'explorer')
   const skillsDir = await makeTemp('dyx-web-skills4-')
   const web = fakeWeb()
   const service = new ExplorerService({ dataDir, skillsDir, scheduler: false, services: { web: () => web } })
   await service.ready
   const tool = makeTool(service)
+  assert.equal(tool.name, 'knowwhale')
   assert.ok(tool.parameters.properties.action.enum.includes('search'))
   assert.ok(tool.parameters.properties.action.enum.includes('fetch'))
   const searched = await tool.execute({ action: 'search', query: 'fish', limit: 1 }, { signal: new AbortController().signal })

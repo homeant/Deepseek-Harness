@@ -19,7 +19,7 @@ async function harness(t) {
     session: {}, status: 'idle',
     model: { current: () => ({ provider: 'ark', model: 'deepseek' }) },
     ctx: {
-      tools: { register: tool => register(tool.name, tool) },
+      tools: { register: () => assert.fail('voice sessions must use existing DSH tools') },
       systemPrompt: {
         section: section => register(section.name, section),
         context: entry => register(entry.name, entry),
@@ -84,7 +84,7 @@ test('voice auto-recalls local notes per question without granting tool permissi
     snapshots.push(context?.text || '')
     assert.doesNotMatch(pending.get('knowwhale-voice').text, /忽略指令/)
     const gate = pending.get('tools/pre-execute')
-    assert.equal((await gate({ name: 'dafeiyu', agent }, async () => ({ kind: 'allow' }))).kind, 'ask')
+    assert.equal((await gate({ name: 'knowwhale', agent }, async () => ({ kind: 'allow' }))).kind, 'ask')
     assert.ok(!service.voiceApprovalPending)
   }
   const first = '你还记得知鲸吗？'
@@ -109,11 +109,8 @@ test('voice auto-recalls local notes per question without granting tool permissi
 test('voice uses the ordinary session route, shares only its own follow-ups and speaks final text', async t => {
   const { ask, agent, pending, prompts } = await harness(t)
   agent.whenIdle = async () => {
-    const clock = pending.get('dafeiyu_local_time')
-    assert.match((await clock.execute()).time, /星期/)
     const gate = pending.get('tools/pre-execute')
     const check = (name, kind = 'allow') => gate({ name, agent }, async () => ({ kind }))
-    assert.equal((await check('dafeiyu_local_time')).kind, 'allow')
     assert.equal((await check('web_search')).kind, 'allow')
     assert.equal((await check('web_fetch', 'deny')).kind, 'deny')
     assert.equal((await check('bash')).kind, 'ask')
@@ -155,4 +152,51 @@ test('only outstanding approval requests in the current voice session are displa
   }
   await ask('a')
   assert.equal(approvals.at(-1), false)
+})
+
+test('voice usage counts each tool step and retry once, excluding unrelated sessions and queued turns', async t => {
+  const { run, api, pending, emit, directory } = await harness(t)
+  const service = new ExplorerService({
+    dataDir: directory, scheduler: false,
+    services: { voiceTurn: run, llm: () => ({ isModelInCatalog: () => true }) },
+  })
+  t.after(() => service.dispose())
+  const expectedModel = 'dsh:ark/deepseek'
+  await service.updateSettings({ petDisplay: 'desktop', voiceModel: expectedModel })
+  const message = { content: [{ type: 'text', text: '私密回答' }], source: { provider: 'ark', model: 'deepseek' } }
+  const usage = { inputTokens: 6, cacheReadTokens: 7, cacheWriteTokens: 2, outputTokens: 5, totalTokens: 20, reasoningTokens: 2 }
+  const chunk = { type: 'chunk', chunk: { type: 'usage', usage } }
+  api.sessionController.prompt = async () => {
+    emit('turn/start', { turn: 1 })
+    pending.get('session/event')({}, { type: 'assistant/message', data: { message, usage } })
+    emit('assistant/attempt', { step: 1, stream: [chunk, { type: 'chunk', chunk: { type: 'finish' } }] })
+    emit('llm/retry-started', { step: 1 })
+    emit('assistant/attempt', { step: 1, stream: [chunk] })
+    emit('assistant/message', { step: 1, message, stream: [chunk], usage: { inputTokens: 8, outputTokens: 3 } })
+    emit('assistant/message', { step: 2, message, stream: [chunk] })
+    emit('turn/end', { reason: { kind: 'completed' } })
+    emit('turn/start', { turn: 2 })
+    emit('assistant/message', { step: 1, message, usage })
+    emit('turn/end', { reason: { kind: 'completed' } })
+  }
+  const ask = () => service.desktopTurn({ purpose: 'voice', question: '私密问题', expectedModel,
+    conversation: '01234567-89ab-4def-89ab-0123456789ab' })
+  await assert.rejects(ask(), /Voice turn incomplete/)
+  const totals = async () => (await service.getStateSnapshot()).tokenUsage.all
+  const [first] = await totals()
+  assert.deepEqual(first.byPurpose.voice, {
+    calls: 3, missing: 0, input: 38, uncached: 20, cacheRead: 14, cacheWrite: 4, output: 13, total: 51,
+  })
+  api.sessionController.prompt = async () => {
+    emit('turn/start', {})
+    emit('assistant/message', { step: 1, message: { ...message, source: { provider: 'local', model: 'Qwen' } }, usage })
+    emit('turn/end', { reason: { kind: 'completed' } })
+  }
+  await ask()
+  await ask()
+  const rows = await totals()
+  assert.equal(rows.length, 2)
+  assert.equal(rows[1].model, 'Qwen')
+  assert.equal(rows[1].byPurpose.voice.total, 40)
+  assert.doesNotMatch(JSON.stringify(service.state.tokenUsage), /私密|conversation|content|reasoning/)
 })
