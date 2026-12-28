@@ -3,6 +3,8 @@ import path from 'node:path'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { listDshModels, migrateModels, MODEL_FIELDS, parseModelKey, validSelection, withCatalogTimeout } from './distill-models.mjs'
+import recognition from '../desktop/recognition.cjs'
+import { normalizeHints, transcribeSpeech } from './recognition.mjs'
 import { planStory } from '../desktop/planner.mjs'
 import {
   checkFetchUrl,
@@ -51,6 +53,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   petDisplay: 'in-app',
   desktopActivity: 'lively',
   voiceModel: 'off',
+  wakeWord: 'DeepSeek',
+  wakeAppleHints: Object.freeze([]),
+  followupAppleHints: Object.freeze([]),
+  wakeRecognizer: 'whisper',
+  followupRecognizer: 'whisper',
   desktopModel: 'off',
   chatterModel: 'follow',
   storyInterval: 3,
@@ -134,6 +141,11 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS) {
     desktopModel: validSelection('desktopModel', merged.desktopModel) ? merged.desktopModel : 'off',
     chatterModel: validSelection('chatterModel', merged.chatterModel) ? merged.chatterModel : 'follow',
     voiceModel: validSelection('voiceModel', merged.voiceModel) ? merged.voiceModel : 'off',
+    wakeWord: recognition.normalizeWakeWord(merged.wakeWord) || base.wakeWord,
+    wakeAppleHints: normalizeHints(merged.wakeAppleHints) ?? base.wakeAppleHints,
+    followupAppleHints: normalizeHints(merged.followupAppleHints) ?? base.followupAppleHints,
+    wakeRecognizer: recognition.validEngine(merged.wakeRecognizer) ? merged.wakeRecognizer : base.wakeRecognizer,
+    followupRecognizer: recognition.validEngine(merged.followupRecognizer) ? merged.followupRecognizer : base.followupRecognizer,
     storyInterval: [1, 3, 5, 'auto'].includes(merged.storyInterval) ? merged.storyInterval : base.storyInterval,
     speech: ['silent', 'normal', 'chatty'].includes(merged.speech) ? merged.speech : base.speech,
     personality: typeof merged.personality === 'string' ? merged.personality.trim().slice(0, 300) : base.personality,
@@ -309,6 +321,7 @@ export class ExplorerService {
     this.disposed = false
     this.lifetime = new AbortController()
     this.petRequests = new AbortController()
+    this.recognitionRequests = new AbortController()
     this.petRevision = 0
     const configDefaults = {}
     if (typeof config.autoExplore === 'boolean') configDefaults.autoExplore = config.autoExplore
@@ -383,6 +396,17 @@ export class ExplorerService {
     return listDshModels(this.services.llm?.())
   }
 
+  async desktopTranscribe(stage, expectedEngine, audio, signal) {
+    await this.ready
+    const { petDisplay, voiceModel, wakeRecognizer, followupRecognizer } = this.state.settings
+    const engine = stage === 'wake' ? wakeRecognizer : stage === 'followup' ? followupRecognizer : null
+    if (!['desktop', 'both'].includes(petDisplay) || !parseModelKey(voiceModel) || engine !== expectedEngine
+        || (engine !== 'sensevoice' && !recognition.isRemote(engine))
+        || audio.length < 46 || audio.length % 2 || audio.length > 640044) throw badRequest('无效的语音识别请求。')
+    return transcribeSpeech(this.services.speechRegistry(), engine, audio,
+      combineSignals(signal, this.recognitionRequests.signal, this.petRequests.signal, this.lifetime.signal, AbortSignal.timeout(20000)))
+  }
+
   async desktopTurn(input, signal) {
     await this.ready
     const settings = this.state.settings
@@ -442,10 +466,32 @@ export class ExplorerService {
     return this._desktopStatus()
   }
 
-  async updateSettings(patch) {
+  async updateSettings(patch, confirmedSpeech = {}) {
     await this.ready
     if (!patch || typeof patch !== 'object') throw badRequest('设置内容不完整。')
     if (Object.hasOwn(patch, 'localModels')) throw badRequest('请在 DSH 设置中管理模型。')
+    if (Object.hasOwn(patch, 'wakeWord') && !recognition.normalizeWakeWord(patch.wakeWord)) {
+      throw badRequest('请输入 1 到 24 个字的唤醒词，可用中英文、数字、空格和连字符。')
+    }
+    const hints = ['wakeAppleHints', 'followupAppleHints'].filter(key => Object.hasOwn(patch, key))
+    for (const key of hints) {
+      if (!normalizeHints(patch[key])) throw badRequest('每个识别阶段最多 50 条提示词，每条最多 64 个字。')
+    }
+    const recognizers = ['wakeRecognizer', 'followupRecognizer'].filter(key => Object.hasOwn(patch, key))
+    if (recognizers.length) {
+      const available = this.services.availableRecognizers?.()
+      for (const field of recognizers) {
+        const engine = patch[field]
+        if (!recognition.validEngine(engine)) throw badRequest('无效的语音识别选项。')
+        if (recognition.isRemote(engine)) {
+          if (confirmedSpeech?.[field] !== engine) throw badRequest('请确认该识别阶段的录音会发送到远程服务。')
+          if (!available?.remote?.some(item => item.key === engine && item.ready)) {
+            throw badRequest('远程语音识别服务未就绪，请检查 DSH 语音输入插件及账号。')
+          }
+        } else if (available && !available[engine]) throw badRequest(recognition.engineName(engine) + ' 尚未就绪。')
+      }
+      if (recognizers.some(key => patch[key] === 'apple')) await this.services.verifyApple?.(this.lifetime.signal)
+    }
     const fields = MODEL_FIELDS.filter(field => Object.hasOwn(patch, field))
     for (const field of fields) {
       if (!validSelection(field, patch[field])) throw badRequest('无效的模型选择。')
@@ -469,8 +515,12 @@ export class ExplorerService {
       this.petRequests = new AbortController()
       this.petRevision++
     }
+    if (recognizers.some(field => next[field] !== this.state.settings[field])) {
+      this.recognitionRequests.abort()
+      this.recognitionRequests = new AbortController()
+    }
     this.state.settings = next
-    this._log('settings', fields.length ? '模型分配已更新。' : '作息设置已更新。')
+    this._log('settings', recognizers.length || hints.length || Object.hasOwn(patch, 'wakeWord') ? '语音识别设置已更新。' : fields.length ? '模型分配已更新。' : '作息设置已更新。')
     await this.save()
     await this._syncDesktop()
     return { ...next }
@@ -574,6 +624,7 @@ export class ExplorerService {
       now,
       roots,
       settings: { ...this.state.settings },
+      recognizers: this.services.availableRecognizers?.(),
       memories,
       skills,
       recent,
@@ -598,13 +649,13 @@ export class ExplorerService {
   async getPetSnapshot() {
     await this.ready
     const pet = this._petState()
-    const { desktopModel, chatterModel, voiceModel, storyInterval, speech } = this.state.settings
+    const { desktopModel, chatterModel, voiceModel, wakeRecognizer, followupRecognizer, storyInterval, speech } = this.state.settings
     return {
       activity: this.activity ? { ...this.activity } : { running: false, type: null, startedAt: 0 },
       showPet: Boolean(this.state.settings.showPet),
       petDisplay: this.state.settings.petDisplay || 'in-app',
       desktopActivity: this.state.settings.desktopActivity,
-      desktopModel, chatterModel, voiceModel, storyInterval, speech, petRevision: this.petRevision,
+      desktopModel, chatterModel, voiceModel, wakeRecognizer, followupRecognizer, storyInterval, speech, petRevision: this.petRevision,
       pet,
       state: pet.state,
       stateSince: pet.since,

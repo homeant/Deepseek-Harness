@@ -2,7 +2,8 @@ const { app, BrowserWindow, ipcMain, screen, Menu, powerMonitor, dialog } = requ
 const path = require('node:path')
 const fs = require('node:fs')
 const { sanitizeRegions, anyRegionContains } = require('./geometry.cjs')
-const { VoiceSession, whisperPaths, selectedVoice, speak } = require('./voice.cjs')
+const { engineName, isRemote, whisperPaths } = require('./recognition.cjs')
+const { VoiceSession, selectedVoice, speak } = require('./voice.cjs')
 const { installedSpeakers } = require('./qwen-tts.cjs')
 
 const stateUrl = process.env.DAFEIYU_DESKTOP_STATE_URL || ''
@@ -105,6 +106,12 @@ function configureVoice(data) {
     voice?.stop('语音对话模型已更改，请重新开启唤醒')
     voiceConfig = { key, request: requestTurn }
   }
+  // Update the next utterance in place without stopping the microphone or cancelling a turn.
+  voiceConfig.wakeWord = data.wakeWord || 'DeepSeek'
+  voiceConfig.wakeAppleHints = data.wakeAppleHints
+  voiceConfig.followupAppleHints = data.followupAppleHints
+  voiceConfig.wakeRecognizer = data.wakeRecognizer ?? 'whisper'
+  voiceConfig.followupRecognizer = data.followupRecognizer ?? 'whisper'
   voice?.approval(Boolean(data.voiceApprovalPending))
 }
 
@@ -119,7 +126,10 @@ function startVoice() {
     if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line })
   }
   try {
-    voice = new VoiceSession(voiceConfig, whisperPaths(), notify)
+    if ([voiceConfig.wakeRecognizer, voiceConfig.followupRecognizer].includes('whisper')) whisperPaths()
+    voiceConfig.cache = app.getPath('userData')
+    voiceConfig.stateUrl = stateUrl
+    voice = new VoiceSession(voiceConfig, notify)
     voice.speaker = speaker?.id
     voice.show('starting', '正在打开麦克风…')
   } catch (error) {
@@ -129,11 +139,14 @@ function startVoice() {
 
 function voiceMenu() {
   const model = voiceConfig?.key === 'default' ? 'DSH 默认模型' : voiceConfig?.key.replace(/^dsh:/, '')
+  const notice = isRemote(voiceConfig?.wakeRecognizer) ? '远程唤醒会上传待机时检测到的每段语音'
+    : isRemote(voiceConfig?.followupRecognizer) ? '本机唤醒，追问录音发送到远程识别服务' : '本机识别，文字存入 DSH 语音会话'
   Menu.buildFromTemplate([
     voice
       ? { label: '关闭语音唤醒并释放麦克风', click: () => voice?.stop() }
-      : { label: '开启语音唤醒「DeepSeek」', enabled: !!voiceConfig && !!speaker, click: startVoice },
-    { label: voice ? '说“休息吧”结束本轮对话' : '本机识别，文字存入 DSH 语音会话', enabled: false },
+      : { label: '开启语音唤醒「' + (voiceConfig?.wakeWord || 'DeepSeek') + '」', enabled: !!voiceConfig && !!speaker, click: startVoice },
+    { label: notice, enabled: false },
+    ...(voice ? [{ label: '说“休息吧”结束本轮对话', enabled: false }] : []),
     { type: 'separator' },
     { label: '播报音色 · ' + (speaker?.label || '请安装 Qwen3-TTS 和 ffplay'), enabled: !!speaker,
       submenu: speakers.map(option => ({
@@ -142,6 +155,10 @@ function voiceMenu() {
       })) },
     { label: '试听当前音色', enabled: !!speaker && !preview && (!voice || voice.phase === 'standby'), click: previewSpeaker },
     { type: 'separator' },
+    ...(voiceConfig ? [
+      { label: '唤醒识别 · ' + engineName(voiceConfig.wakeRecognizer), enabled: false },
+      { label: '追问识别 · ' + engineName(voiceConfig.followupRecognizer), enabled: false },
+    ] : []),
     { label: '对话模型 · ' + (model || '未设置'), enabled: false },
   ]).popup({ window: win })
 }
@@ -353,6 +370,7 @@ async function pollState() {
       configureVoice(data)
       win.webContents.send('pet-state', {
         offline: false,
+        wakeWord: data.wakeWord,
         state: typeof data.state === 'string' ? data.state : 'idle',
         showPet: data.showPet !== false,
         petDisplay: data.petDisplay || '',

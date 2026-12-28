@@ -175,6 +175,8 @@ let voiceFrame = null
 let errorTimer
 let micTimer
 let checkingWake = false
+let wakeWord = 'DeepSeek'
+let micPhase = 'off'
 function showMic(label, off = false) {
   mic.textContent = label
   mic.hidden = false
@@ -191,17 +193,18 @@ function refresh() {
 desktop?.onVoice(({ phase, line }) => {
   clearTimeout(errorTimer)
   clearTimeout(micTimer)
+  micPhase = phase
   const missed = phase === 'standby' && !line && checkingWake
   checkingWake = phase === 'recognizing' && !line
   if (phase === 'hearing') return showMic('听到声音了…')
   // Keep the thinking animation while DSH waits. The bubble explains what to confirm.
   const displayPhase = phase === 'approval' ? 'thinking' : phase
   const labels = {
-    starting: '准备中', standby: '等待「DeepSeek」', recognizing: '本机识别中',
+    starting: '准备中', standby: '等待「' + wakeWord + '」', recognizing: '语音识别中',
     thinking: '正在思考中', speaking: '说话中', listening: '正在听',
     off: '语音已关 · 右键开启',
   }
-  showMic(missed ? '未听清「DeepSeek」' : labels[displayPhase], phase === 'off')
+  showMic(missed ? '未听清「' + wakeWord + '」' : labels[displayPhase], phase === 'off')
   if (missed) micTimer = setTimeout(() => showMic(labels.standby), 1800)
   const error = (phase === 'off' || phase === 'standby') && line
   const clip = error ? 'oops' : displayPhase === 'thinking' ? 'thinking'
@@ -213,6 +216,13 @@ desktop?.onVoice(({ phase, line }) => {
 desktop?.onState(data => {
   if (!data) return
   payload = data
+  if (data.wakeWord && wakeWord !== data.wakeWord) {
+    wakeWord = data.wakeWord
+    if (micPhase === 'standby') {
+      clearTimeout(micTimer)
+      showMic('等待「' + wakeWord + '」')
+    }
+  }
   if (!voiceFrame) refresh()
 })
 motion.addEventListener('change', refresh)

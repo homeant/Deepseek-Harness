@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
 
     const STRING_TABLE = [
       ['panel', '知鲸', 'KnowWhale'],
+      ['previewVersion', '{version} 体验版', '{version} Preview'],
       ['overview', '探索概览', 'Overview'],
       ['filesRead', '已读文件', 'Files read'],
       ['lastExplore', '上次探索 {time}', 'Last explored {time}'],
@@ -54,13 +55,80 @@ window.__ModuleLoader__.load({
       ['modelRefresh', '刷新列表', 'Refresh list'],
       ['modelFetching', '同步中…', 'Syncing…'],
       ['modelManage', '管理 DSH 模型', 'Manage DSH models'],
-      ['modelSource', '本机和网络模型都来自 DSH「设置 → 模型」。在这里为知鲸分配用途。', 'Choose from local and online models in DSH Settings → Models.'],
+      ['modelSource', '对话和蒸馏模型来自 DSH「设置 → 模型」。语音识别可选本机引擎或 DSH「语音输入」提供的远程服务。', 'Chat and distillation use DSH Settings → Models. For speech, choose an on-device engine or a remote provider from DSH Voice Input.'],
       ['modelMissing', '列表中未找到 · {model}', 'Not in catalog · {model}'],
       ['modelCost', '使用网络模型会向对应供应商发送数据，可能产生费用。桌宠空闲时也会按设定间隔请求模型。', 'Online models send data to the selected provider and may incur charges, including scheduled idle requests.'],
       ['distillHint', '仅在 AI 蒸馏时发送资料摘录。', 'Excerpts are sent only during AI distillation.'],
       ['voiceModel', '语音对话', 'Voice chat'],
+      ['recognitionLocal', '本机识别', 'On-device recognition'],
+      ['recognitionRemote', '远程识别', 'Remote recognition'],
+      ['remoteSpeech', '{name} · 远程', '{name} · Remote'],
+      ['needLogin', '需登录或配置 API Key', 'Sign-in or API key required'],
+      ['noRemote', '需要 DSH 语音输入', 'Requires DSH Voice Input'],
+      ['speechPlugin', 'DSH 语音输入', 'DSH Voice Input'],
+      ['speechInstall', '安装', 'Install'],
+      ['speechStart', '启动', 'Start'],
+      ['speechRetry', '重试', 'Retry'],
+      ['speechManage', '查看插件', 'View plugin'],
+      ['speechWorking', '处理中…', 'Working…'],
+      ['setup_checking', '正在检查插件和本机模型…', 'Checking plugin and model…'],
+      ['setup_start', '插件已安装，启动后即可使用语音识别。已有的模型会保留。', 'Start the installed plugin to use speech recognition. Existing models are kept.'],
+      ['setup_component', '本机识别组件未启用，启动后即可使用。', 'The local recognition component is disabled. Start it to use it.'],
+      ['setup_install', '安装并启用 DSH 官方语音输入插件。', 'Install and enable the official DSH Voice Input plugin.'],
+      ['setup_model', '插件已启动。安装 SenseVoiceSmall (INT8) 会下载约 230 MB 的本机模型。', 'The plugin is active. Installing SenseVoiceSmall (INT8) downloads about 230 MB.'],
+      ['setup_retry', 'SenseVoice 准备失败。重试时会复用已有文件，缺少的部分将重新下载。', 'Setup failed. Retry to reuse existing files and download missing assets.'],
+      ['setup_preparing', '正在检查或加载 SenseVoice 模型…', 'Checking or loading SenseVoice…'],
+      ['setup_downloading', '正在下载 SenseVoice 模型…', 'Downloading SenseVoice…'],
+      ['setup_running', '正在处理，请稍候…', 'Applying changes…'],
+      ['setup_starting', '插件正在启动…', 'Starting plugin…'],
+      ['setup_ready', '模型已就绪，正在刷新…', 'Ready. Refreshing…'],
+      ['setup_restart', '设置已保存，重启 DSH 后生效。', 'Settings saved. Restart DSH to apply them.'],
+      ['setup_manage', '请在 DSH「插件 → 语音输入」检查组件状态。', 'Check the components under Plugins → Voice Input in DSH.'],
+      ['setup_error', '操作未完成，请重试或在插件详情中检查。', 'Could not finish setup. Retry or check the plugin details.'],
+      ['missingSpeech', '服务不可用 · {id}', 'Unavailable · {id}'],
+      ['remoteWakeHint', '待机时检测到的每段语音都会上传，包括未说唤醒词的片段。', 'Every detected speech segment in standby is uploaded, even without the wake word.'],
+      ['remoteFollowHint', '桌宠显示「正在听」时，追问录音会上传到所选服务。', 'Follow-up recordings are uploaded to this service while the pet is listening.'],
+      ['confirmSpeech', '要使用 {name} 进行{stage}吗？\n\n{detail}\n可能产生费用。开启语音唤醒后，这项设置会持续生效，直到你更改它。', 'Use {name} for {stage}?\n\n{detail}\nCharges may apply. This choice stays in effect while voice wake is enabled until you change it.'],
+      ['wakeWord', '唤醒词', 'Wake word'],
+      ['wakeWordHelp', '保存后，下次说这个名字就能唤醒桌宠。', 'Save a name to use the next time you call your pet.'],
+      ['wakeStep', '唤醒桌宠', 'Wake the pet'],
+      ['followStep', '连续追问', 'Ask a follow-up'],
+      ['replyStep', '模型回答', 'Generate a reply'],
+      ['wakeExample', '“{word}，今天几号？”', '“{word}, what’s the date?”'],
+      ['followExample', '“那明天呢？”', '“And tomorrow?”'],
+      ['speechOffHint', '先在下方选择对话模型，再右键桌宠开启语音唤醒。', 'Choose a chat model below, then right-click the pet to enable voice wake.'],
+      ['voiceAnswer', '对话模型', 'Chat model'],
+      ['appleVocabulary', 'Apple 听写提示词', 'Apple Dictation vocabulary'],
+      ['hintOptional', '选填', 'Optional'],
+      ['localAudio', '录音仅在本机识别', 'On-device recognition'],
+      ['cloudWake', '待机录音远程识别', 'Remote wake recognition'],
+      ['cloudFollow', '追问录音远程识别', 'Remote follow-up recognition'],
+      ['cloudBoth', '唤醒和追问录音远程识别', 'Remote wake and follow-up recognition'],
+      ['wakeWordInput', '输入唤醒词，如知鲸', 'Enter a wake word'],
+      ['wakeWordReset', '恢复 DeepSeek', 'Reset to DeepSeek'],
+      ['saveWakeWord', '保存', 'Save'],
+      ['wakeAppleHints', '唤醒提示词', 'Wake phrases'],
+      ['followupAppleHints', '追问提示词', 'Follow-up phrases'],
+      ['hintNote', '填入易听错的词，如“火山方舟”。不会增加唤醒词。', 'Add names or terms Apple often mishears. These phrases won’t wake your pet.'],
+      ['hintExample', '输入词语，多个用逗号分隔', 'Names or terms, separated by commas'],
+      ['hintAdd', '添加', 'Add'],
+      ['hintDelete', '移除提示词「{hint}」', 'Remove “{hint}”'],
+      ['hintDefault', '自动加入', 'Automatic'],
+      ['wakeRecognizer', '唤醒识别', 'Wake recognition'],
+      ['wakeHint', '识别你叫它的名字和紧接着说的问题。', 'Recognizes the wake word and any question in the same utterance.'],
+      ['followupRecognizer', '追问识别', 'Follow-up recognition'],
+      ['followupHint', '桌宠显示「正在听」时使用，无需再说唤醒词。', 'Used while the pet is listening. No wake word needed.'],
+      ['engineApple', 'Apple 听写 · 普通话', 'Apple Dictation · Mandarin'],
+      ['engineSense', 'SenseVoiceSmall · INT8 中文', 'SenseVoiceSmall · INT8 Chinese'],
+      ['engineWhisper', 'Whisper · 中文', 'Whisper · Chinese'],
+      ['recognizerUnavailable', '未就绪', 'Unavailable'],
+      ['recommendedSpeech', '恢复本机推荐组合', 'Restore on-device defaults'],
+      ['speechPair', '使用 Apple 听写唤醒，用 SenseVoice 识别追问', 'Use Apple Dictation for wake and SenseVoice for follow-ups'],
+      ['senseSetup', 'SenseVoice 暂不可用，当前选择已保留。', 'SenseVoice is unavailable. Your selection is saved.'],
+      ['appleSetup', 'Apple 听写需要 macOS 26、Swift 编译工具和普通话听写模型。', 'Apple Dictation requires macOS 26, Swift build tools and the Mandarin dictation model.'],
+      ['whisperSetup', 'Whisper 需要本机安装 whisper-cli 和多语言模型。', 'Whisper needs whisper-cli and a multilingual model on this computer.'],
       ['voiceDisabled', '关闭语音对话', 'Voice chat off'],
-      ['voiceHint', '转写文字存入 DSH 标准会话，可调用工具。录音留在本机。', 'Transcripts are saved in standard DSH sessions with tools. Audio stays on this device.'],
+      ['voiceHint', '回答首句和追问，可调用工具。对话文字保存在 DSH。', 'Transcripts go to this model in a standard DSH session with tools.'],
       ['chatterHint', '小剧场开启后，交替生成一句短台词。', 'Alternates with stories when pet stories are enabled.'],
       ['modelPartial', '部分供应商的模型列表暂时不可用。', 'Some providers could not list their models.'],
       ['modelEmpty', '未找到其他可选模型。', 'No additional models found.'],
@@ -105,7 +173,7 @@ window.__ModuleLoader__.load({
       ['petDisplayBoth', '应用内 + 桌面', 'Both DSH and desktop'],
       ['petDisplayOff', '不显示', 'Hidden'],
       ['desktopActivity', '桌宠活跃度', 'Desktop pet activity'],
-      ['desktopVoice', 'macOS 可右键桌宠开启语音唤醒。说「DeepSeek」开始聊天，说「休息吧」结束对话。右键关闭后释放麦克风。', 'On macOS, right-click the desktop pet to enable voice wake. Say “DeepSeek” to chat and “休息吧” to end the conversation. Right-click to turn off the microphone.'],
+      ['desktopVoice', 'macOS 可右键桌宠开启语音唤醒。说「{word}」开始聊天，说「休息吧」结束对话。右键关闭后释放麦克风。', 'On macOS, right-click the desktop pet to enable voice wake. Say “{word}” to chat and “休息吧” to end the conversation. Right-click to turn off the microphone.'],
       ['desktopReload', '重启 DSH 后可设置桌宠活跃度和小剧场。', 'Restart DSH to configure pet activity and stories.'],
       ['desktopActivityHint', '空闲时轻点逗它玩，拖动可换位置。安静模式关闭自主小动作。', 'Tap to play while idle, or drag to move. Quiet mode turns off spontaneous play.'],
       ['activityLively', '活泼', 'Lively'],
@@ -202,6 +270,7 @@ window.__ModuleLoader__.load({
   display: flex; align-items: center; gap: 7px;
 }
 .dyx-header { gap: 16px; margin-bottom: 21px; flex-wrap: wrap; }
+.dyx-version { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .dyx-header h1 { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 680; letter-spacing: -.025em; }
 .dyx-status, .dyx-schedule, .dyx-caption { font-size: 13px; color: var(--muted); }
 .dyx-status { margin-right: auto; }
@@ -379,12 +448,57 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-config .dyx-model-result.is-error { color: var(--dsw-alias-state-error-primary); }
 .dyx-config .dyx-actions-note { margin: 6px 0 12px; }
 .dyx-profile-wide { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
-.dyx-profile-wide { grid-column: 1/-1; }
 .dyx-config textarea { width: 100%; min-height: 82px; padding: 10px; line-height: 1.6; resize: vertical; }
+.dyx-profile-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-top: 12px; }
+.dyx-profile-footer .dyx-toggle-hint { flex: 1 1 220px; margin: 0; }
+.dyx-profile-footer .dyx-btn { min-width: 76px; margin-left: auto; }
+.dyx-profile-footer .dyx-btn:disabled {
+  background: var(--dsw-alias-bg-layer-2, var(--surface)); color: var(--muted);
+  border-color: var(--line); box-shadow: none; opacity: 1;
+}
+.dyx-speech-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; width: 320px; max-width: 100%; }
+.dyx-speech-edit .dyx-input { flex: 1 1 120px; width: 0; }
+.dyx-speech-edit .dyx-btn { min-height: 36px; }
+.dyx-hints { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.dyx-hint { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: var(--tint); color: var(--blue); font-size: 12px; max-width: 100%; overflow-wrap: anywhere; }
+.dyx-hint small { font-size: 11px; }
+.dyx-hint button { color: inherit; background: transparent; border: 0; cursor: pointer; padding: 0 2px; font-size: 15px; }
 .dyx-model-box .dyx-role { flex-wrap: wrap; padding: 16px 0; }
 .dyx-model-box .dyx-role .dyx-setting-copy { flex: 1 1 230px; }
 .dyx-model-box .dyx-role .dyx-select { width: 320px; max-width: 100%; text-overflow: ellipsis; }
 .dyx-model-box > .dyx-config-title + .dyx-actions-note { margin-bottom: 15px; }
+.dyx-speech-setup { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; padding: 12px 14px; background: var(--tint); border-radius: 9px; font-size: 13px; }
+.dyx-speech-setup strong { font-weight: 600; }
+.dyx-speech-setup .dyx-btn { color: var(--blue); min-width: 65px; }
+.dyx-voice-config { margin-top: 6px; padding: 20px 0 14px; border-block: 1px solid var(--line); }
+.dyx-voice-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dyx-voice-title h3 { font-size: 16px; line-height: 24px; margin: 0; font-weight: 620; }
+.dyx-audio-mode { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.dyx-audio-mode::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #29a688; }
+.dyx-audio-mode.is-remote::before { background: #dd9129; }
+.dyx-voice-steps { list-style: none; padding: 0; margin: 18px 0 0; }
+.dyx-voice-step { position: relative; padding-left: 34px; }
+.dyx-voice-step:not(:last-child) { padding-bottom: 18px; }
+.dyx-voice-step:not(:last-child)::after { content: ''; position: absolute; top: 27px; bottom: 5px; left: 10px; border-left: 1px solid var(--line); }
+.dyx-voice-step h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; margin: 0 0 5px; font-size: 14px; line-height: 22px; font-weight: 620; }
+.dyx-step-number { position: absolute; top: 0; left: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--tint); color: var(--blue); text-align: center; font-size: 12px; font-weight: 650; }
+.dyx-step-example { font-size: 12px; color: var(--muted); font-weight: 400; }
+.dyx-voice-step .dyx-setting-row { border-top: none; padding: 8px 0; }
+.dyx-voice-step .dyx-apple-hints { margin: 5px 0 3px 12px; padding: 12px 14px; align-items: flex-start; border-radius: 8px; border-left: 2px solid color-mix(in srgb, var(--blue) 36%, transparent); background: color-mix(in srgb, var(--blue) 5%, var(--surface)); }
+.dyx-apple-hints .dyx-setting-copy { font-size: 12px; font-weight: 550; }
+.dyx-apple-hints .dyx-toggle-hint, .dyx-hint-optional { font-weight: 400; color: var(--muted); }
+.dyx-hint-optional { margin-left: 7px; font-size: 11px; }
+.dyx-apple-hints .dyx-speech-edit { width: 306px; }
+.dyx-voice-config .dyx-hint { background: var(--surface); border: 1px solid var(--line); }
+.dyx-voice-config .dyx-hint small { color: var(--muted); }
+.dyx-voice-step .dyx-speech-edit .dyx-link { padding: 0 3px; min-height: 24px; font-size: 12px; }
+@container (max-width: 730px) {
+  .dyx-voice-step { padding-left: 28px; }
+  .dyx-voice-step .dyx-setting-row { gap: 7px; }
+  .dyx-voice-step .dyx-apple-hints { margin-left: 0; padding: 10px; }
+  .dyx-voice-step .dyx-setting-row .dyx-setting-copy { flex-basis: 100%; }
+  .dyx-voice-step .dyx-speech-edit, .dyx-model-box .dyx-voice-step .dyx-role .dyx-select { width: 100%; max-width: 100%; }
+}
 @container (max-width: 560px) {
   .dyx-config-tabs .dyx-tab { max-width: 33%; font-size: 12px; }
 }
@@ -924,6 +1038,157 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       );
     }
 
+    const VOICE_PLUGIN = '@deepseek-ai/dsh-experimental-voice-input-bundle';
+    const SENSE_ID = 'sensevoice-local';
+
+    // Use DSH's own management and speech APIs. Only the official voice bundle
+    // and its local recognizer are actionable here, never a caller-supplied spec.
+    async function speechSetup(ctx, requested) {
+      const remote = ctx.get?.('remote');
+      const manager = remote?.pluginManager;
+      let speech;
+      try { speech = await remote?.speech?.catalog(); } catch { /* not mounted until enabled */ }
+      const sense = speech?.ok && speech.value.providers.find(item =>
+        item.id === SENSE_ID && item.location === 'host-local' && item.name === 'SenseVoiceSmall (INT8)');
+      if (sense) {
+        const { phase, completedBytes, totalBytes } = sense.preparation;
+        if (['ready', 'standby', 'waking'].includes(phase)) return { status: 'ready' };
+        if (['checking', 'loading', 'cancelling', 'downloading'].includes(phase)) {
+          const progress = totalBytes > 0 && completedBytes >= 0 ? Math.min(100, Math.floor(100 * completedBytes / totalBytes)) : null;
+          return { status: phase === 'downloading' ? 'downloading' : 'preparing', progress };
+        }
+        if (['unprepared', 'cancelled', 'failed'].includes(phase)) {
+          const status = phase === 'failed' ? 'retry' : 'model';
+          if (requested !== status) return { status };
+          const result = await remote.speech.prepare(SENSE_ID);
+          if (!result.ok) throw new Error('prepare');
+          return { status: 'preparing' };
+        }
+        return { status: 'manage' };
+      }
+      if (!manager) return { status: 'manage' };
+      const listing = await manager.listBundles({ names: [VOICE_PLUGIN] });
+      const pkg = listing.ok && listing.value.find(item => item.name === VOICE_PLUGIN);
+      if (!pkg?.official || pkg.readOnlyReason || pkg.error) return { status: 'manage' };
+      let status, enable;
+      if (pkg.availability === 'missing' && pkg.installTarget) {
+        const { spec, version } = pkg.installTarget;
+        status = 'install';
+        enable = () => manager.installBundle(spec, {
+          enabled: true, saveExact: true, expected: { name: VOICE_PLUGIN, version },
+        });
+      } else if (pkg.availability !== 'missing' && !pkg.enabled) {
+        status = 'start';
+        enable = () => manager.setBundleEnabled(VOICE_PLUGIN, true);
+      } else {
+        // A user can turn off a single component of an otherwise enabled bundle.
+        const plugins = await manager.listPlugins();
+        const row = pkg.rows?.find(item => ['speech-to-text', 'speech-to-text-sensevoice'].includes(item.rowId)
+          && item.entryId && plugins.ok && plugins.value.some(entry =>
+            entry.entryId === item.entryId && !entry.enabled && !entry.readOnlyReason));
+        if (!row) return { status: 'manage' };
+        status = 'component';
+        enable = () => manager.setPluginEnabled(row.entryId, true);
+      }
+      // Re-read immediately before a click takes effect. A stale Start action
+      // must never turn into an installation or model download.
+      if (requested !== status) return { status };
+      const result = await enable();
+      if (!result.ok) throw new Error('activation');
+      if (result.value.application === 'restart-required') return { status: 'restart' };
+      if (result.value.application !== 'applied') throw new Error('activation');
+      return { status: 'starting' };
+    }
+
+    function SpeechSetup({ t, inspect, openPlugin, refresh, busy }) {
+      const [setup, setSetup] = useState({ status: 'checking' });
+      const [running, setRunning] = useState(false);
+      const { status, progress } = setup;
+      const pending = ['checking', 'preparing', 'downloading', 'starting', 'ready'].includes(status);
+      useEffect(() => {
+        if (running || status === 'restart' || status === 'error') return;
+        let active = true, timer;
+        const check = async () => {
+          try {
+            const next = await inspect();
+            if (!active) return;
+            setSetup(next);
+            if (next.status === 'ready') await refresh();
+            if (active && ['preparing', 'downloading', 'starting'].includes(next.status)) {
+              timer = setTimeout(check, 1500);
+            }
+          } catch { if (active) setSetup({ status: 'manage' }); }
+        };
+        void check();
+        return () => { active = false; clearTimeout(timer); };
+      }, [inspect, refresh, running, status === 'restart', status === 'error']);
+
+      const activate = async () => {
+        if (running || busy || pending) return;
+        if (status === 'manage' || status === 'restart') return openPlugin?.();
+        setRunning(true);
+        try {
+          const next = await inspect(status === 'error' ? undefined : status);
+          setSetup(next);
+          await refresh();
+        } catch { setSetup({ status: 'error' }); }
+        finally { setRunning(false); }
+      };
+      const action = { install: 'speechInstall', model: 'speechInstall', start: 'speechStart',
+        component: 'speechStart', retry: 'speechRetry', error: 'speechRetry',
+        restart: 'speechManage', manage: 'speechManage' }[status];
+      return h('div', { className: 'dyx-speech-setup' },
+        h('div', { className: 'dyx-setting-copy', role: 'status' },
+          h('strong', null, t('speechPlugin')),
+          h('div', { className: 'dyx-toggle-hint' },
+            t('setup_' + (running ? 'running' : status)), status === 'downloading' && progress != null ? ' ' + progress + '%' : null)),
+        !pending && action && (action !== 'speechManage' || openPlugin)
+          ? h('button', { type: 'button', className: 'dyx-btn is-small', disabled: busy || running, onClick: activate },
+              t(running ? 'speechWorking' : action)) : null,
+        status === 'error' && openPlugin ? h('button', { type: 'button', className: 'dyx-mini', onClick: openPlugin }, t('speechManage')) : null
+      );
+    }
+
+    function SpeechEditor({ field, t, settings, busy, execute }) {
+      const [draft, setDraft] = useState(null);
+      const wake = field === 'wakeWord';
+      const word = settings.wakeWord || 'DeepSeek';
+      const implicit = field === 'wakeAppleHints' ? word : '';
+      const hints = (Array.isArray(settings[field]) ? settings[field] : [])
+        .filter(hint => hint.toLowerCase() !== implicit.toLowerCase());
+      const value = draft ?? (wake ? word : '');
+      const additions = value.split(/[,，、;；\n]+/u).map(term => term.trim()).filter(Boolean);
+      const save = async (next, clear = true) => {
+        if (await execute('updateSettings', { settings: { [field]: next } }, () => t('toastSaved')) && clear) setDraft(null);
+      };
+      const submit = e => {
+        e.preventDefault();
+        if (!busy && value.trim()) void save(wake ? value.trim() : [...hints, ...additions.filter(
+          term => term.toLowerCase() !== implicit.toLowerCase())]);
+      };
+      return h('div', { className: cx('dyx-setting-row dyx-role', !wake && 'dyx-apple-hints') },
+        h('span', { className: 'dyx-setting-copy' }, t(wake ? field : 'appleVocabulary'),
+          wake ? null : h('span', { className: 'dyx-hint-optional' }, t('hintOptional')),
+          h('span', { className: 'dyx-toggle-hint', style: { display: 'block' } }, t(wake ? 'wakeWordHelp' : 'hintNote'))),
+        h('form', { className: 'dyx-speech-edit', onSubmit: submit },
+          h('input', { className: 'dyx-input', 'aria-label': t(field), autoComplete: 'off', disabled: busy,
+            placeholder: t(wake ? 'wakeWordInput' : 'hintExample'), value, maxLength: wake ? 24 : 3200,
+            onChange: e => setDraft(e.target.value),
+            onKeyDown: e => { if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault(); } }),
+          h('button', { type: 'submit', className: 'dyx-btn is-small',
+            disabled: busy || (wake ? !value.trim() || value.trim() === word : !additions.length),
+          }, t(wake ? 'saveWakeWord' : 'hintAdd')),
+          wake && word !== 'DeepSeek' ? h('button', { className: 'dyx-link', type: 'button', disabled: busy,
+            onClick: () => save('DeepSeek') }, t('wakeWordReset')) : null,
+          implicit || hints.length ? h('div', { className: 'dyx-hints' },
+            implicit ? h('span', { className: 'dyx-hint' }, implicit, h('small', null, t('hintDefault'))) : null,
+            hints.map(hint => h('span', { key: hint, className: 'dyx-hint' }, hint,
+              h('button', { type: 'button', 'aria-label': t('hintDelete', { hint }), disabled: busy,
+                onClick: () => save(hints.filter(item => item !== hint), false) }, '×')))) : null
+        )
+      );
+    }
+
     function FishPage(props) {
       const t = props.t;
       const [state, setState] = useState(null);
@@ -1192,7 +1457,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         )
       );
 
-      const options = entries => entries.map(([value, name]) => h('option', { key: value, value }, name));
+      const options = entries => entries.map(([value, name, disabled]) => h('option', { key: value, value, disabled }, name));
       const selectRow = (key, label, entries, hint) => h('label', { className: 'dyx-setting-row' },
         h('span', { className: 'dyx-setting-copy' }, t(label),
           hint ? h('span', { className: 'dyx-toggle-hint', style: { display: 'block' } }, t(hint)) : null),
@@ -1200,6 +1465,42 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
           onChange: e => updateSettings({ [key]: entries.find(([value]) => String(value) === e.target.value)[0] }),
         }, options(entries))
       );
+
+      const recognizerRow = (field, hint) => {
+        const ready = state.recognizers;
+        if (!ready) return null;
+        const value = settings[field];
+        const remote = ready.remote || [];
+        const cloud = value?.startsWith('cloud:');
+        const warning = field === 'wakeRecognizer' ? 'remoteWakeHint' : 'remoteFollowHint';
+        const local = [['apple', 'engineApple', 'appleSetup'], ['sensevoice', 'engineSense', 'senseSetup'],
+          ['whisper', 'engineWhisper', 'whisperSetup']];
+        const selected = local.find(([key]) => key === value);
+        const missing = cloud && !remote.some(item => item.key === value);
+        const change = event => {
+          const key = event.target.value;
+          const destination = remote.find(item => item.key === key);
+          if (!destination) return updateSettings({ [field]: key });
+          if (!destination.ready || !window.confirm(t('confirmSpeech', {
+            name: destination.name, stage: t(field), detail: t(warning),
+          }))) return;
+          void execute('updateSettings', { settings: { [field]: key }, confirmedSpeech: { [field]: key } }, () => t('toastSaved'));
+        };
+        return h('label', { className: 'dyx-setting-row dyx-role' },
+          h('span', { className: 'dyx-setting-copy' }, t(field),
+            h('span', { className: 'dyx-toggle-hint', style: { display: 'block' } },
+              t(cloud ? warning : selected && !ready[value] ? selected[2] : hint))),
+          h('select', { className: 'dyx-select', 'aria-label': t(field), value, disabled: busy, onChange: change },
+            missing ? h('option', { value, disabled: true }, t('missingSpeech', { id: value.slice(6) })) : null,
+            h('optgroup', { label: t('recognitionLocal') },
+              options(local.map(([key, label]) => [key, t(label) + (ready[key] ? '' : ' · ' + t('recognizerUnavailable')), !ready[key]]))),
+            h('optgroup', { label: t('recognitionRemote') },
+              remote.length ? options(remote.map(item => [item.key, t('remoteSpeech', { name: item.name }) +
+                (item.ready ? '' : ' · ' + t(item.needsLogin ? 'needLogin' : 'recognizerUnavailable')), !item.ready]))
+                : h('option', { disabled: true, value: '' }, t('noRemote')))
+          )
+        );
+      };
 
       const groups = new Map();
       for (const item of catalog) {
@@ -1229,6 +1530,41 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       };
       const catalogMessage = catalogStatus.error || (catalogStatus.failed ? t('modelPartial')
         : catalogStatus.loaded && !catalog.length ? t('modelEmpty') : '');
+      const renderVoiceConfig = () => {
+        const answer = modelRow('voiceModel', 'voiceAnswer', 'voiceHint', [['off', t('voiceDisabled')]]);
+        if (!state.recognizers) return answer;
+        const wakeRemote = settings.wakeRecognizer?.startsWith('cloud:');
+        const followRemote = settings.followupRecognizer?.startsWith('cloud:');
+        const mode = wakeRemote ? (followRemote ? 'cloudBoth' : 'cloudWake') : followRemote ? 'cloudFollow' : 'localAudio';
+        const setupAtWake = settings.wakeRecognizer === 'sensevoice' || (wakeRemote && !state.recognizers.remote?.length);
+        const setup = !state.recognizers.sensevoice && props.speechSetup
+          ? h(SpeechSetup, { t, inspect: props.speechSetup, openPlugin: props.openVoicePlugin, refresh: refreshState, busy }) : null;
+        const editor = field => h(SpeechEditor, { field, settings, busy, execute, t });
+        const step = (number, title, example, ...children) => h('li', { className: 'dyx-voice-step' },
+          h('h4', null, h('span', { className: 'dyx-step-number', 'aria-hidden': true }, number), t(title),
+            example ? h('span', { className: 'dyx-step-example' }, example) : null), ...children);
+        return h('section', { className: 'dyx-voice-config', 'aria-label': t('voiceModel') },
+          h('div', { className: 'dyx-config-title' },
+            h('div', { className: 'dyx-voice-title' },
+              h('h3', null, t('voiceModel')),
+              h('span', { className: cx('dyx-audio-mode', mode !== 'localAudio' && 'is-remote') }, t(mode))),
+            state.recognizers.apple && state.recognizers.sensevoice &&
+              (settings.wakeRecognizer !== 'apple' || settings.followupRecognizer !== 'sensevoice')
+              ? h('button', { className: 'dyx-mini', disabled: busy, title: t('speechPair'),
+                  onClick: () => updateSettings({ wakeRecognizer: 'apple', followupRecognizer: 'sensevoice' }),
+                }, t('recommendedSpeech')) : null),
+          settings.voiceModel === 'off' ? h('p', { className: 'dyx-actions-note' }, t('speechOffHint')) : null,
+          h('ol', { className: 'dyx-voice-steps' },
+            step(1, 'wakeStep', t('wakeExample', { word: settings.wakeWord || 'DeepSeek' }),
+              editor('wakeWord'), recognizerRow('wakeRecognizer', 'wakeHint'),
+              settings.wakeRecognizer === 'apple' ? editor('wakeAppleHints') : null, setupAtWake ? setup : null),
+            step(2, 'followStep', t('followExample'),
+              recognizerRow('followupRecognizer', 'followupHint'),
+              settings.followupRecognizer === 'apple' ? editor('followupAppleHints') : null, setupAtWake ? null : setup),
+            step(3, 'replyStep', null, answer))
+        );
+      };
+
       const renderModel = (config = false) => !unified
         ? h('div', { className: 'dyx-card dyx-model-box' }, t('modelReload'))
         : h('section', { className: 'dyx-card dyx-model-box' },
@@ -1247,7 +1583,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         config ? h(React.Fragment, null,
           modelRow('desktopModel', 'desktopModel', 'desktopModelHint', [['off', t('desktopRandom')]]),
           modelRow('chatterModel', 'chatterModel', 'chatterHint', [['follow', t('follow')]]),
-          modelRow('voiceModel', 'voiceModel', 'voiceHint', [['off', t('voiceDisabled')]]),
+          renderVoiceConfig(),
           h('p', { className: 'dyx-actions-note' }, t('modelCost'))
         ) : h(React.Fragment, null,
           h('p', { id: 'dyx-model-hint', className: 'dyx-actions-note' }, modelHint),
@@ -1358,9 +1694,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
               h('label', { className: 'dyx-profile-wide' }, t('personality'),
                 h('textarea', { className: 'dyx-input', 'aria-label': t('personality'), placeholder: t('personaPlaceholder'),
                   value: persona ?? settings.personality, maxLength: 300, disabled: busy, onChange: e => setPersona(e.target.value) })),
-              h('div', { className: 'dyx-config-title' },
+              h('div', { className: 'dyx-profile-footer' },
                 h('span', { className: 'dyx-toggle-hint' }, t('personaHint')),
-                h('button', { className: 'dyx-btn is-small is-primary', disabled: busy || persona === null || persona === settings.personality,
+                h('button', { type: 'button', className: 'dyx-btn is-primary', disabled: busy || persona === null || persona === settings.personality,
                   onClick: async () => {
                     if (await execute('updateSettings', { settings: { personality: persona } }, () => t('toastSaved'))) setPersona(null);
                   } }, t('saveProfile')))
@@ -1433,7 +1769,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
                   ? t('desktopError', { error: desktop.error })
                   : t('desktopStarting'))
             : null,
-          desktopWanted && desktop?.running ? h('p', { className: 'dyx-actions-note' }, t('desktopVoice')) : null,
+          desktopWanted && desktop?.running ? h('p', { className: 'dyx-actions-note' }, t('desktopVoice', { word: settings.wakeWord || 'DeepSeek' })) : null,
           !unified ? h('p', { className: 'dyx-actions-note' }, t('desktopReload')) : null
         ),
         h('footer', { className: 'dyx-foot' },
@@ -1468,6 +1804,8 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
               h('span', { className: cx('dyx-dot', task && 'is-busy', loadError && 'is-offline') }),
               t(loadError ? 'offline' : task || 'actionsIdle')
             ),
+            showSettings && state.pluginVersion
+              ? h('span', { className: 'dyx-version' }, t('previewVersion', { version: state.pluginVersion })) : null,
             !showSettings ? h('span', { className: 'dyx-schedule' },
               icon('clock', 15), settings.autoExplore
                 ? t('schedule', { n: settings.intervalMin || 15 }) : t('manual')) : null,
@@ -1696,6 +2034,8 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
           locale: NS,
           inject: () => ({
             t,
+            speechSetup: action => speechSetup(ctx, action),
+            openVoicePlugin: ctx.get?.('pluginNavigation') ? () => ctx.get('pluginNavigation')?.openBundle(VOICE_PLUGIN) : null,
             openModels: ctx.get?.('settingsNavigation') ? () => ctx.get('settingsNavigation')?.open({ section: 'models' }) : null,
             watchModels: refresh => {
               const remote = ctx.get?.('remote');

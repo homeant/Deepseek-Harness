@@ -1,65 +1,18 @@
-const fs = require('node:fs')
 const { randomUUID } = require('node:crypto')
-const os = require('node:os')
-const path = require('node:path')
-const { spawn } = require('node:child_process')
+const { normalizeWakeWord, recognize, wav, whisperPaths, transcribe, engineName } = require('./recognition.cjs')
 const { setTimeout: delay } = require('node:timers/promises')
 const { playQwen } = require('./qwen-tts.cjs')
 
-function whisperPaths(env = process.env) {
-  const cli = env.DAFEIYU_WHISPER_CLI || ['/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'].find(fs.existsSync)
-  const model = env.DAFEIYU_WHISPER_MODEL || [
-    'Models/ggml-small.bin', '.cache/whisper/ggml-small.bin',
-    'Library/Caches/suisui-production/ggml-small.bin',
-  ].map(file => path.join(os.homedir(), file)).find(fs.existsSync)
-  if (!cli || !fs.existsSync(cli)) throw new Error('请先安装 whisper-cpp')
-  if (!model || !fs.existsSync(model)) throw new Error('请把 ggml-small.bin 放到 ~/Models')
-  return { cli, model }
-}
-
-// Pass microphone audio to Whisper via stdin. No temporary recording or shell.
-function run(file, args, input, signal, timeout) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { signal, timeout, stdio: ['pipe', 'pipe', 'ignore'] })
-    let result = ''
-    child.stdout.setEncoding('utf8').on('data', data => { result += data })
-    child.once('error', reject)
-    child.once('close', code => code === 0 ? resolve(result.trim()) : reject(new Error('voice process failed')))
-    child.stdin.on('error', reject)
-    child.stdin.end(input)
-  })
-}
-
-function wav(samples) {
-  const data = Buffer.alloc(44 + samples.byteLength)
-  data.write('RIFF')
-  data.writeUInt32LE(data.length - 8, 4)
-  data.write('WAVEfmt ', 8)
-  data.writeUInt32LE(16, 16)
-  data.writeUInt16LE(1, 20)
-  data.writeUInt16LE(1, 22)
-  data.writeUInt32LE(16000, 24)
-  data.writeUInt32LE(32000, 28)
-  data.writeUInt16LE(2, 32)
-  data.writeUInt16LE(16, 34)
-  data.write('data', 36)
-  data.writeUInt32LE(samples.byteLength, 40)
-  Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).copy(data, 44)
-  return data
-}
-
-function transcribe(samples, signal, { cli, model }, waiting = true) {
-  const short = samples.length < 6 * 16000 && path.basename(model) === 'ggml-small.bin'
-  return run(cli, ['-m', model, '-l', 'zh', '-np', '-nt', '-nf', '-bs', '1', '-bo', '1',
-    ...(short ? ['-ac', '384'] : []), ...(waiting ? ['--prompt', '你好，DeepSeek。'] : []),
-    '-otxt', '-of', '-', '-f', '-'], wav(samples), signal, 20000)
-}
-
-function interpret(text, awake) {
+function interpret(text, awake, wakeWord = 'DeepSeek') {
   const line = text.trim().replace(/^[\s\p{P}]+/u, '')
-  // Whisper sometimes joins "HeyDeepSeek" or splits "Deep Seek".
-  // In an active conversation keep questions such as “你了解 DeepSeek 吗？”
-  const match = /(?<![a-z])(?:hey|hi)?deep[\s\p{Pd}]*seek(?:[\s\p{P}]*deep[\s\p{Pd}]*seek)*(?![a-z])[\s\p{P}]*/iu.exec(line)
+  // Only letters and numbers enter the pattern. Recognizers can split a name
+  // across spaces or dashes, and sometimes join an English greeting to it.
+  const word = normalizeWakeWord(wakeWord).replace(/[ -]/g, '')
+  if (!word) return null
+  const name = Array.from(word).join(String.raw`[\s\p{Pd}]*`)
+  const start = /^[a-z0-9]/i.test(word) ? '(?<![a-z0-9])(?:hey|hi)?' : ''
+  const end = /[a-z0-9]$/i.test(word) ? '(?![a-z0-9])' : ''
+  const match = new RegExp(String.raw`${start}${name}(?:[\s\p{P}]*${name})*${end}[\s\p{P}]*`, 'iu').exec(line)
   const wake = match && (!awake || /^(?:你好|嗨|嘿|喂|hi|hey)?[\s\p{P}]*$/iu.test(line.slice(0, match.index)))
   if (!wake && !awake) return null
   const question = wake ? line.slice(match.index + match[0].length).trim() : line
@@ -85,9 +38,8 @@ async function speak(line, signal, speaker) {
 
 // A fresh instance per explicit opt-in. Only one utterance can own the mic.
 class VoiceSession {
-  constructor(config, paths, notify, io = { transcribe, chat, speak }) {
+  constructor(config, notify, io = { transcribe: recognize, chat, speak }) {
     this.config = config
-    this.paths = paths
     this.notify = notify
     this.io = io
     this.controller = new AbortController()
@@ -135,11 +87,13 @@ class VoiceSession {
     const { signal } = this.controller
     clearTimeout(this.timer)
     this.show('recognizing', awake ? '听到啦…' : '')
-    let failure = '语音识别失败，请检查 Whisper'
+    const wakeWord = this.config.wakeWord
+    const engine = awake ? this.config.followupRecognizer : this.config.wakeRecognizer
+    let failure = '语音识别失败，请检查' + engineName(engine) + '和知鲸的识别设置'
     try {
-      const text = await this.io.transcribe(samples, signal, this.paths, !awake)
+      const text = await this.io.transcribe(samples, signal, this.config, !awake)
       if (signal.aborted) return
-      const intent = interpret(text, awake)
+      const intent = interpret(text, awake, wakeWord)
       if (!intent || intent.type === 'sleep') return this.standby()
       if (intent.type === 'off') return this.stop()
       let reply = '我在，你说。'

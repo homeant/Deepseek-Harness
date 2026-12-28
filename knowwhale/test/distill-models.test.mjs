@@ -128,3 +128,189 @@ test('desktop host requires the desktop token and rejects cross-site requests', 
   assert.equal((await (await fetch(url + 'pet', post)).json()).result.length, 3)
   assert.equal(calls.length, 1)
 })
+
+test('local recognizer choices persist independently and validate before saving a pair', async t => {
+  let checks = 0
+  const { service, options } = await fixture(t, {
+    availableRecognizers: () => ({ whisper: true, apple: true, sensevoice: true }),
+    verifyApple: async () => { checks++ },
+  })
+  const initial = await service.getStateSnapshot()
+  assert.equal(initial.settings.wakeRecognizer, 'whisper')
+  assert.equal(initial.settings.followupRecognizer, 'whisper')
+  assert.equal(initial.recognizers.sensevoice, true)
+  await service.updateSettings({ wakeRecognizer: 'apple', followupRecognizer: 'sensevoice' })
+  assert.equal(checks, 1)
+  const pet = await service.getPetSnapshot()
+  assert.equal(pet.wakeRecognizer, 'apple')
+  assert.equal(pet.followupRecognizer, 'sensevoice')
+  assert.equal(pet.voiceModel, 'off')
+  await assert.rejects(service.updateSettings({ wakeRecognizer: 'deepseek-asr' }))
+  await assert.rejects(service.updateSettings({ followupRecognizer: false }))
+  service.services.availableRecognizers = () => ({ apple: true, sensevoice: false })
+  await assert.rejects(service.updateSettings({ wakeRecognizer: 'sensevoice' }))
+  service.services.verifyApple = async () => { throw new Error('missing dictation model') }
+  await assert.rejects(service.updateSettings({ followupRecognizer: 'apple' }))
+  await service.dispose()
+  const restored = new ExplorerService(options)
+  t.after(() => restored.dispose())
+  assert.equal((await restored.getPetSnapshot()).wakeRecognizer, 'apple')
+  assert.equal((await restored.getPetSnapshot()).followupRecognizer, 'sensevoice')
+})
+
+test('desktop audio uses only a prepared local SenseVoice route, with stage and token checks', async t => {
+  const { default: speech } = await import('../desktop/recognition.cjs')
+  const { availableRecognizers } = await import('../lib/recognition.mjs')
+  const info = { id: 'sensevoice-local', name: 'SenseVoiceSmall (INT8)', location: 'host-local', languages: ['zh'] }
+  const calls = []
+  const registry = {
+    snapshot: () => ({ providers: [{ ...info, preparation: { phase: 'standby' } }] }),
+    resolve(input) {
+      assert.equal(input.providerId, 'sensevoice-local')
+      assert.equal(input.language, 'zh')
+      return { ...input, provider: { info } }
+    },
+    async transcribe({ audio }, signal) {
+      assert.equal(signal.aborted, false)
+      calls.push(audio)
+      return { text: '今天几号了' }
+    },
+  }
+  assert.equal(availableRecognizers(registry).sensevoice, true)
+  assert.equal(availableRecognizers(undefined).sensevoice, false)
+  const { service } = await fixture(t, { speechRegistry: () => registry })
+  await service.updateSettings({ voiceModel: 'default', petDisplay: 'desktop', followupRecognizer: 'sensevoice' })
+  const server = createServer(makeDesktopStateHandler(service, { token: 'pet' }))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const stateUrl = 'http://127.0.0.1:' + server.address().port + '/?token=pet'
+  const settings = await (await fetch(stateUrl)).json()
+  assert.equal(settings.wakeRecognizer, 'whisper')
+  assert.equal(settings.followupRecognizer, 'sensevoice')
+  const data = new Int16Array(16000).fill(340)
+  const config = { ...settings, stateUrl }
+  const request = (patch = {}, waiting = false) =>
+    speech.recognize(data, new AbortController().signal, { ...config, ...patch }, waiting)
+  assert.equal(await request(), '今天几号了')
+  assert.deepEqual(calls[0], speech.wav(data))
+  await assert.rejects(request({ stateUrl: stateUrl + 'wrong' }))
+  await assert.rejects(request({ stateUrl: 'https://example.org/' }), /Local DSH/)
+  await assert.rejects(request({ wakeRecognizer: 'sensevoice' }, true))
+  await assert.rejects(request({ followupRecognizer: 'cloud' }))
+  info.location = 'cloud'
+  assert.equal(availableRecognizers(registry).sensevoice, false)
+  await assert.rejects(request())
+  info.location = 'host-local'
+  await service.updateSettings({ voiceModel: 'off' })
+  await assert.rejects(request())
+  assert.equal(calls.length, 1)
+})
+
+test('remote speech pins provider and stage, requires consent and never redirects stale audio', async t => {
+  const { availableRecognizers } = await import('../lib/recognition.mjs')
+  const { default: speech } = await import('../desktop/recognition.cjs')
+  const info = { id: 'deepseek-asr', name: 'DeepSeek', location: 'cloud', languages: ['auto'] }
+  const key = 'cloud:deepseek-asr'
+  let phase = 'ready'
+  let active = info
+  const calls = []
+  const registry = {
+    snapshot: () => ({ providers: [
+      { ...info, preparation: { phase }, privateCredential: 'never expose' },
+      { id: 'other', name: 'Other ASR', location: 'cloud', languages: ['zh'],
+        preparation: { phase: 'unavailable', reason: 'sign-in-required' } },
+    ] }),
+    resolve: request => ({ ...request, provider: { info: active } }),
+    async transcribe({ audio, providerId, language }, signal) {
+      assert.equal(providerId, 'deepseek-asr')
+      assert.equal(language, 'auto')
+      assert.equal(signal.aborted, false)
+      calls.push({ audio, signal })
+      return { text: '问题' }
+    },
+  }
+  const { service, options } = await fixture(t, {
+    speechRegistry: () => registry, availableRecognizers: () => availableRecognizers(registry),
+  })
+  assert.deepEqual((await service.getStateSnapshot()).recognizers.remote, [
+    { key, name: 'DeepSeek', ready: true, needsLogin: false },
+    { key: 'cloud:other', name: 'Other ASR', ready: false, needsLogin: true },
+  ])
+  await service.updateSettings({ voiceModel: 'default', petDisplay: 'desktop' })
+  const followup = { followupRecognizer: key }
+  const wake = { wakeRecognizer: key }
+  await assert.rejects(service.updateSettings(followup), /确认/)
+  await assert.rejects(service.updateSettings(followup, wake), /确认/)
+  for (const id of ['cloud:other', 'cloud:missing', 'cloud:bad\nheader', 'dsh:demo/chat']) {
+    const patch = { wakeRecognizer: id }
+    await assert.rejects(service.updateSettings(patch, patch))
+  }
+  await service.updateSettings(followup, followup)
+  const server = createServer(makeDesktopStateHandler(service, { token: 'pet' }))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const stateUrl = 'http://127.0.0.1:' + server.address().port + '/?token=pet'
+  const config = { stateUrl, ...wake, ...followup }
+  const data = new Int16Array(32000).fill(42)
+  const request = (waiting, overrides = {}) => speech.recognize(data, new AbortController().signal,
+    { ...config, ...overrides }, waiting)
+  await assert.rejects(request(true))
+  await assert.rejects(request(false, { followupRecognizer: 'sensevoice' }))
+  assert.equal(calls.length, 0)
+  assert.equal(await request(false), '问题')
+  assert.deepEqual(calls[0].audio, speech.wav(data))
+  phase = 'unavailable'
+  await assert.rejects(request(false))
+  phase = 'ready'
+  active = { ...info, id: 'other' }
+  await assert.rejects(request(false))
+  active = { ...info, location: 'host-local' }
+  await assert.rejects(request(false))
+  assert.equal(calls.length, 1)
+  active = info
+  await service.updateSettings(wake, wake)
+  assert.equal(calls[0].signal.aborted, true)
+  assert.equal(await request(true), '问题')
+  await service.dispose()
+  const restored = new ExplorerService(options)
+  t.after(() => restored.dispose())
+  assert.equal((await restored.getPetSnapshot()).wakeRecognizer, key)
+  assert.equal((await restored.getPetSnapshot()).followupRecognizer, key)
+})
+
+test('wake word and Apple vocabulary persist without exposing private terms to chat tools or other engines', async t => {
+  const { service, options } = await fixture(t)
+  assert.equal(service.getSettings().wakeWord, 'DeepSeek')
+  for (const wakeWord of ['', '   ', '.*', 'a'.repeat(25), 'hi\nthere', 23]) {
+    await assert.rejects(service.updateSettings({ wakeWord }))
+  }
+  for (const wakeAppleHints of ['oops', [true], ['x'.repeat(65)], Array.from({ length: 51 }, (_, i) => String(i))]) {
+    await assert.rejects(service.updateSettings({ wakeAppleHints }))
+  }
+  await service.updateSettings({ wakeWord: ' 知鲸 ', wakeRecognizer: 'apple',
+    wakeAppleHints: ['  大肥鱼  ', 'DSH', 'dsh', ''], followupAppleHints: ['火山方舟'] })
+  const { makeTool } = await import('../index.js')
+  const status = await makeTool(service).execute({ action: 'status' })
+  assert.equal(status.ok, true)
+  assert.equal(status.settings.wakeAppleHints, undefined)
+  assert.equal(status.settings.followupAppleHints, undefined)
+  assert.equal(status.settings.wakeWord, undefined)
+  const server = createServer(makeDesktopStateHandler(service, { token: 'pet' }))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const get = async () => (await fetch('http://127.0.0.1:' + server.address().port + '/?token=pet')).json()
+  const first = await get()
+  assert.equal(first.wakeWord, '知鲸')
+  assert.deepEqual(first.wakeAppleHints, ['大肥鱼', 'DSH'])
+  assert.equal(first.followupAppleHints, undefined)
+  await service.updateSettings({ wakeRecognizer: 'whisper', followupRecognizer: 'apple' })
+  assert.equal((await get()).wakeAppleHints, undefined)
+  assert.deepEqual((await get()).followupAppleHints, ['火山方舟'])
+  await service.dispose()
+  const restored = new ExplorerService(options)
+  t.after(() => restored.dispose())
+  await restored.ready
+  assert.equal(restored.getSettings().wakeWord, '知鲸')
+  assert.deepEqual(restored.getSettings().wakeAppleHints, ['大肥鱼', 'DSH'])
+  assert.deepEqual((await restored.updateSettings({ followupAppleHints: [] })).followupAppleHints, [])
+})

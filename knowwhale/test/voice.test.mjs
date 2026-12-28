@@ -12,7 +12,7 @@ function fixture(lines, overrides = {}) {
   const events = []
   const questions = []
   const spoken = []
-  const session = new VoiceSession({}, {}, frame => events.push(frame), {
+  const session = new VoiceSession({}, frame => events.push(frame), {
     transcribe: async () => lines.shift(),
     chat: async (question, conversation) => {
       questions.push({ question, conversation })
@@ -251,7 +251,7 @@ test('a tool approval keeps the thinking badge and animation with an actionable 
       voiceSupported: true, onVoice(fn) { onVoice = fn }, onState() {},
     } },
   })
-  const session = new VoiceSession({}, {}, onVoice)
+  const session = new VoiceSession({}, onVoice)
   session.show('thinking', '今天几号？')
   await new Promise(resolve => setImmediate(resolve))
   const clip = videos[0].src
@@ -266,4 +266,59 @@ test('a tool approval keeps the thinking badge and animation with an actionable 
   session.show('speaking', '收到')
   assert.equal(nodes.mic.textContent, '说话中')
   assert.match(videos[1].src, /celebrate\.webm$/)
+})
+
+test('wake and follow-up recognizers change on the next utterance without closing the session', async () => {
+  const calls = []
+  const { session, questions } = fixture([], {
+    transcribe: async (_, signal, config, waiting) => {
+      assert.equal(signal.aborted, false)
+      calls.push(waiting ? config.wakeRecognizer : config.followupRecognizer)
+      return waiting ? 'DeepSeek，今天几号了？' : '明天呢？'
+    },
+  })
+  Object.assign(session.config, { wakeRecognizer: 'apple', followupRecognizer: 'sensevoice' })
+  await session.receive(samples)
+  await session.receive(samples)
+  session.config.followupRecognizer = 'whisper'
+  await session.receive(samples)
+  assert.equal(new Set(questions.map(item => item.conversation)).size, 1)
+  session.standby()
+  await session.receive(samples)
+  assert.deepEqual(calls, ['apple', 'sensevoice', 'whisper', 'apple'])
+  session.stop()
+})
+
+test('custom name replaces DeepSeek and only removes the greeting before a request', async () => {
+  assert.equal(interpret('DeepSeek，今天几号？', false, '知鲸'), null)
+  assert.equal(interpret('大肥鱼，今天几号？', false, '知鲸'), null)
+  assert.deepEqual(interpret('嗨，知 鲸，知鲸！', false, '知鲸'), { type: 'wake' })
+  assert.deepEqual(interpret('知鲸，今天几号？', false, '知鲸'), { type: 'ask', question: '今天几号？' })
+  assert.deepEqual(interpret('去找知鲸吗？', true, '知鲸'), { type: 'ask', question: '去找知鲸吗？' })
+  assert.deepEqual(interpret('知鲸，关闭麦克风', false, '知鲸'), { type: 'off' })
+  assert.deepEqual(interpret('Hey Blue-Whale！', false, 'blue whale'), { type: 'wake' })
+  assert.equal(interpret('BlueWhaler', false, 'Blue Whale'), null)
+  assert.equal(interpret('路人聊天', false, '.*'), null)
+  const { session, questions } = fixture(['DeepSeek', '知鲸，几点了？', 'DeepSeek，明天呢？'])
+  session.config.wakeWord = '知鲸'
+  await session.receive(samples)
+  assert.equal(session.phase, 'standby')
+  await session.receive(samples)
+  session.standby()
+  session.config.wakeWord = 'DeepSeek'
+  await session.receive(samples)
+  assert.deepEqual(questions.map(q => q.question), ['几点了？', '明天呢？'])
+  session.stop()
+})
+
+test('Apple input carries private per-stage hints and keeps the selected wake word first', async () => {
+  const { appleInput } = await import('../desktop/recognition.cjs')
+  const pcm = Int16Array.of(11, 10, 655, -200).subarray(1)
+  const config = { wakeWord: '知鲸', wakeAppleHints: ['知鲸', 'DSH', 'dsh'], followupAppleHints: ['大肥鱼'] }
+  for (const [waiting, expected] of [[true, ['知鲸', 'DSH']], [false, ['大肥鱼']]]) {
+    const packet = appleInput(pcm, config, waiting)
+    const pos = packet.indexOf(10)
+    assert.deepEqual(JSON.parse(packet.subarray(0, pos)), expected)
+    assert.deepEqual(packet.subarray(pos + 1), Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength))
+  }
 })

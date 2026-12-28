@@ -1,8 +1,10 @@
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { timingSafeEqual } from 'node:crypto'
 import { ExplorerError, ExplorerService } from './lib/explorer.mjs'
 import { readPetAsset } from './lib/assets.mjs'
+import { availableRecognizers, verifyApple } from './lib/recognition.mjs'
 import { createVoiceSession } from './lib/voice-session.mjs'
 import { DesktopPetManager } from './lib/desktop.mjs'
 
@@ -12,6 +14,7 @@ export const inject = ['webServer', 'tools']
 const API_PREFIX = '/api/dafeiyu-explorer'
 const JSON_LIMIT = 32 * 1024
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
+const { version: pluginVersion } = createRequire(import.meta.url)('./package.json')
 
 const textOutput = {
   schema: { type: 'object', properties: {}, additionalProperties: true },
@@ -24,7 +27,7 @@ function errorMessage(error) {
   return error instanceof Error ? error.message : String(error ?? '未知错误')
 }
 
-function publicSettings({ personality, ...settings } = {}) {
+function publicSettings({ personality, wakeWord, wakeAppleHints, followupAppleHints, ...settings } = {}) {
   return settings
 }
 
@@ -154,23 +157,28 @@ async function readJsonBody(req) {
   if (!type.startsWith('application/json')) {
     throw new ExplorerError('请求需要 application/json。', 'BAD_REQUEST')
   }
-  const chunks = []
-  let size = 0
-  for await (const chunk of req) {
-    size += chunk.length
-    if (size > JSON_LIMIT) {
-      throw new ExplorerError('请求内容太大了。', 'BODY_TOO_LARGE')
-    }
-    chunks.push(chunk)
-  }
-  if (!size) throw new ExplorerError('请求内容是空的。', 'BAD_REQUEST')
+  const body = await readBody(req, JSON_LIMIT)
   try {
-    const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    const parsed = JSON.parse(body.toString('utf8'))
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
     return parsed
   } catch {
     throw new ExplorerError('请求内容不是合法的 JSON。', 'BAD_REQUEST')
   }
+}
+
+async function readBody(req, limit) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > limit) {
+      throw new ExplorerError('请求内容太大了。', 'BODY_TOO_LARGE')
+    }
+    chunks.push(chunk)
+  }
+  if (!size) throw new ExplorerError('请求内容是空的。', 'BAD_REQUEST')
+  return Buffer.concat(chunks)
 }
 
 function statusFor(error) {
@@ -198,7 +206,7 @@ function makeHttpHandler(service, logger) {
       }
       if (req.method === 'GET' && suffix === '/state') {
         const state = await service.getStateSnapshot()
-        sendJson(res, 200, { ok: true, state })
+        sendJson(res, 200, { ok: true, state: { ...state, pluginVersion } })
         return
       }
       if (req.method === 'GET' && suffix.startsWith('/assets/')) {
@@ -242,7 +250,7 @@ function makeHttpHandler(service, logger) {
           result = await service.modelCatalog()
           break
         case 'updateSettings':
-          result = { settings: await service.updateSettings(body.settings || {}) }
+          result = { settings: await service.updateSettings(body.settings || {}, body.confirmedSpeech) }
           break
         case 'forget':
           result = await service.forget({ kind: body.kind, id: body.id })
@@ -282,11 +290,15 @@ export function makeDesktopStateHandler(service, desktop) {
         if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' })
         const controller = new AbortController()
         res.once('close', () => controller.abort())
-        const result = await service.desktopTurn(await readJsonBody(req), controller.signal)
+        const result = req.headers['content-type'] === 'audio/wav'
+          ? await service.desktopTranscribe(req.headers['x-pet-stage'], req.headers['x-pet-recognizer'],
+            await readBody(req, 640044), controller.signal)
+          : await service.desktopTurn(await readJsonBody(req), controller.signal)
         if (!res.destroyed) sendJson(res, 200, { ok: true, result })
         return
       }
       const pet = await service.getPetSnapshot()
+      const { wakeWord, wakeAppleHints, followupAppleHints } = service.getSettings()
       sendJson(res, 200, {
         ok: true,
         state: pet.state,
@@ -294,6 +306,11 @@ export function makeDesktopStateHandler(service, desktop) {
         desktopActivity: pet.desktopActivity,
         desktopModel: pet.desktopModel,
         voiceModel: pet.voiceModel,
+        wakeWord,
+        wakeAppleHints: pet.wakeRecognizer === 'apple' ? wakeAppleHints : undefined,
+        followupAppleHints: pet.followupRecognizer === 'apple' ? followupAppleHints : undefined,
+        wakeRecognizer: pet.wakeRecognizer,
+        followupRecognizer: pet.followupRecognizer,
         voiceApprovalPending: Boolean(service.voiceApprovalPending),
         chatterModel: pet.chatterModel,
         storyInterval: pet.storyInterval,
@@ -322,6 +339,9 @@ export function apply(ctx, config = {}) {
     desktop,
     services: {
       voiceTurn: createVoiceSession(ctx),
+      speechRegistry: () => ctx.get('speechToText'),
+      availableRecognizers: () => availableRecognizers(ctx.get('speechToText')),
+      verifyApple: signal => verifyApple(desktop.userDataDir, signal),
       llm: () => ctx.get('llm'),
       selection: () => ctx.get('agentDefaultModel')?.currentSelection?.(),
       web: () => ctx.get('web'),

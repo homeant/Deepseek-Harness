@@ -18,6 +18,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   bottom: 5px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: 94%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   padding: 3px 9px;
   border-radius: 12px;
