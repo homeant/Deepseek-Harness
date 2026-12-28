@@ -54,6 +54,8 @@ test('display location setting migrates old showPet and drives the desktop compa
   let snapshot = await service.getStateSnapshot()
   assert.equal(snapshot.settings.petDisplay, 'off')
   assert.equal(snapshot.settings.showPet, false)
+  assert.equal(snapshot.settings.desktopActivity, 'lively')
+  assert.equal(snapshot.settings.desktopModel, 'off')
   assert.deepEqual(snapshot.desktop, { enabled: false, running: false, supported: true, error: '' })
 
   await service.updateSettings({ petDisplay: 'in-app' })
@@ -74,6 +76,16 @@ test('display location setting migrates old showPet and drives the desktop compa
   assert.equal(snapshot.settings.showPet, false)
   assert.equal(snapshot.desktop.running, true)
   assert.equal((await service.getPetSnapshot()).showPet, false)
+
+  await service.updateSettings({ desktopActivity: 'relaxed', desktopModel: 'default' })
+  await service.updateSettings({ desktopActivity: 'invalid' })
+  await assert.rejects(service.updateSettings({ desktopModel: 'dsh:test/chat' }))
+  const pet = await service.getPetSnapshot()
+  assert.equal(pet.desktopActivity, 'relaxed')
+  assert.equal(pet.desktopModel, 'default')
+  const saved = JSON.parse(await fsp.readFile(path.join(dataDir, 'state.json'), 'utf8'))
+  assert.equal(saved.settings.desktopActivity, 'relaxed')
+  assert.equal(saved.settings.desktopModel, 'default')
 
   await service.updateSettings({ showPet: true })
   snapshot = await service.getStateSnapshot()
@@ -131,4 +143,29 @@ test('desktop click-through regions only accept the bubble and fish ellipse', ()
   assert.equal(anyRegionContains(regions, 115, 251), false)
   assert.equal(anyRegionContains(regions, 185, 45), true)
   assert.equal(anyRegionContains(regions, 198, 45), false)
+})
+
+test('desktop profile migrates once without changing distillation or overriding an explicit opt-out', async t => {
+  const dataDir = await tempDir('dyx-import-pet-model-')
+  t.after(() => fsp.rm(dataDir, { recursive: true, force: true }))
+  const desktop = { userDataDir: dataDir }
+  const profile = { key: 'local-01234567', name: 'Qwen2.5 3B Q4', port: 8082, model: 'qwen2.5-3b-instruct' }
+  await fsp.writeFile(path.join(dataDir, 'state.json'), JSON.stringify({ settings: {
+    distillModel: 'q5', petDisplay: 'desktop', desktopModel: profile.key,
+    localModels: [profile, { key: 'q5', port: 8081, model: 'large' }],
+  } }))
+  const open = () => new ExplorerService({ dataDir, desktop, scheduler: false, skillsDir: path.join(dataDir, 'skills') })
+  const service = open()
+  const pet = await service.getPetSnapshot()
+  assert.equal(pet.storyModels, undefined)
+  assert.equal(pet.desktopModel, 'dsh:local-llama-8082/qwen2.5-3b-instruct')
+  assert.equal(pet.voiceModel, pet.desktopModel)
+  assert.equal(pet.chatterModel, 'follow')
+  assert.equal(service.getSettings().distillModel, 'dsh:local-llama-8081/large')
+  await service.updateSettings({ desktopModel: 'off' })
+  await service.dispose()
+  const reopened = open()
+  assert.equal((await reopened.getPetSnapshot()).desktopModel, 'off')
+  assert.equal(reopened.getSettings().localModels, undefined)
+  await reopened.dispose()
 })

@@ -1,7 +1,9 @@
-const { app, BrowserWindow, ipcMain, screen, Menu } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, Menu, powerMonitor, dialog } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const { sanitizeRegions, anyRegionContains } = require('./geometry.cjs')
+const { VoiceSession, whisperPaths, selectedVoice, speak } = require('./voice.cjs')
+const { installedSpeakers } = require('./qwen-tts.cjs')
 
 const stateUrl = process.env.DAFEIYU_DESKTOP_STATE_URL || ''
 const parentPid = Number(process.env.DAFEIYU_DESKTOP_PARENT_PID || 0)
@@ -27,6 +29,179 @@ let dragActive = false
 let offlineCount = 0
 let hitRegions = []
 let ignoreMouse = false
+let storyConfig = null
+let storyRevision = 0
+let storyRequest = null
+let storyLast = 0
+let soloNext = false
+let voice = null
+let voiceConfig = null
+let voiceId = 0
+let speakers = []
+let speaker
+let preview
+
+function speakerFile() {
+  return path.join(app.getPath('userData'), 'desktop-pet-speaker.json')
+}
+
+function loadSpeakers() {
+  let saved
+  try { saved = JSON.parse(fs.readFileSync(speakerFile(), 'utf8')) } catch {}
+  speakers = installedSpeakers()
+  speaker = selectedVoice(speakers, saved)
+  if (voice) voice.speaker = speaker?.id
+}
+
+function selectSpeaker(option) {
+  speaker = option
+  if (voice) voice.speaker = option.id
+  try {
+    fs.writeFileSync(speakerFile(), JSON.stringify(option.id), { mode: 0o600 })
+  } catch {
+    dialog.showErrorBox('已切换音色', '无法保存设置，重启后需要重新选择。')
+  }
+}
+
+async function previewSpeaker() {
+  if (!speaker || preview || (voice && voice.phase !== 'standby')) return
+  const session = voice
+  preview = new AbortController()
+  const signal = session ? AbortSignal.any([session.controller.signal, preview.signal]) : preview.signal
+  const line = '我在，你说。今天想和我聊点什么呀？'
+  session?.show('speaking', line)
+  try {
+    await speak(line, signal, speaker.id)
+  } catch {
+    if (!signal.aborted) dialog.showErrorBox('试听失败', '请检查本机 8083 语音服务和 ffplay。')
+  } finally {
+    preview = null
+    if (session && voice === session) session.standby()
+  }
+}
+
+// The host resolves the saved role and builds the prompt. Neither provider
+// credentials nor a caller-selected URL are exposed to the pet.
+async function requestTurn(purpose, expectedModel, payload, signal) {
+  const response = await fetch(stateUrl, {
+    method: 'POST', redirect: 'error', signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ purpose, expectedModel, ...payload }),
+  })
+  if (!response.ok) throw new Error('DSH model request failed')
+  const data = await response.json()
+  if (!data.ok) throw new Error('DSH model unavailable')
+  return data.result
+}
+
+function configureVoice(data) {
+  const key = data?.voiceModel
+  if (!key || key === 'off') {
+    voice?.stop()
+    voiceConfig = null
+    return
+  }
+  if (voiceConfig?.key !== key) {
+    voice?.stop('语音对话模型已更改，请重新开启唤醒')
+    voiceConfig = { key, request: requestTurn }
+  }
+  voice?.approval(Boolean(data.voiceApprovalPending))
+}
+
+function startVoice() {
+  if (voice || !voiceConfig || !speaker || !win || win.isDestroyed()) return
+  preview?.abort()
+  const id = ++voiceId
+  const notify = ({ phase, line }) => {
+    if (id !== voiceId) return
+    if (phase === 'off') voice = null
+    if (line && phase !== 'off') storyRequest?.abort()
+    if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line })
+  }
+  try {
+    voice = new VoiceSession(voiceConfig, whisperPaths(), notify)
+    voice.speaker = speaker?.id
+    voice.show('starting', '正在打开麦克风…')
+  } catch (error) {
+    notify({ phase: 'off', line: error.message })
+  }
+}
+
+function voiceMenu() {
+  const model = voiceConfig?.key === 'default' ? 'DSH 默认模型' : voiceConfig?.key.replace(/^dsh:/, '')
+  Menu.buildFromTemplate([
+    voice
+      ? { label: '关闭语音唤醒并释放麦克风', click: () => voice?.stop() }
+      : { label: '开启语音唤醒「DeepSeek」', enabled: !!voiceConfig && !!speaker, click: startVoice },
+    { label: voice ? '说“休息吧”结束本轮对话' : '本机识别，文字存入 DSH 语音会话', enabled: false },
+    { type: 'separator' },
+    { label: '播报音色 · ' + (speaker?.label || '请安装 Qwen3-TTS 和 ffplay'), enabled: !!speaker,
+      submenu: speakers.map(option => ({
+        type: 'radio', label: option.label, checked: option === speaker,
+        click: () => { preview?.abort(); selectSpeaker(option) },
+      })) },
+    { label: '试听当前音色', enabled: !!speaker && !preview && (!voice || voice.phase === 'standby'), click: previewSpeaker },
+    { type: 'separator' },
+    { label: '对话模型 · ' + (model || '未设置'), enabled: false },
+  ]).popup({ window: win })
+}
+
+ipcMain.on('pet-mic', (event, id, kind, samples) => {
+  if (!voice || id !== voiceId || event.sender !== win?.webContents) return
+  if (kind === 'ready' && voice.phase === 'starting') voice.standby()
+  if (kind === 'started' && ['standby', 'listening'].includes(voice.phase)) {
+    voice.started()
+    // Feedback only. Keep the worklet collecting this utterance.
+    event.sender.send('pet-voice', { id, phase: 'hearing' })
+  }
+  if (kind === 'failed') voice.stop('麦克风不可用，请检查 Electron 录音权限')
+  if (kind === 'audio') void voice.receive(samples)
+})
+
+function configureStory(data) {
+  const active = data && data.desktopModel && data.desktopModel !== 'off'
+  const config = active ? {
+    model: data.desktopModel, revision: data.petRevision,
+    chatter: data.chatterModel || 'follow',
+    speech: data.speech, interval: data.storyInterval, activity: data.desktopActivity,
+  } : null
+  if (JSON.stringify(config) !== JSON.stringify(storyConfig)) {
+    storyRequest?.abort()
+    storyConfig = config
+    storyRevision++
+    soloNext = false
+  }
+  if (!data || data.state !== 'idle' || data.desktopActivity === 'quiet') storyRequest?.abort()
+  return data?.state === 'idle' && data.desktopActivity !== 'quiet' && config
+}
+
+// The renderer supplies only an action name. Endpoints, prompts and request
+// pacing come from the authenticated host state.
+let storyEnabled = false
+ipcMain.handle('pet-story', async (event, last) => {
+  if (!win || event.sender !== win.webContents || !storyEnabled || storyRequest || (voice && voice.phase !== 'standby')) return []
+  const { model, chatter, speech, interval, activity } = storyConfig
+  const minutes = [1, 3, 5].includes(interval) ? interval
+    : activity === 'relaxed' || speech === 'silent' ? 5 : speech === 'chatty' ? 1 : 3
+  if (Date.now() - storyLast < minutes * 60_000) return []
+  const solo = soloNext && speech !== 'silent'
+  const key = solo && chatter !== 'follow' ? chatter : model
+  const controller = new AbortController()
+  storyRequest = controller
+  storyLast = Date.now()
+  soloNext = !solo
+  const timer = setTimeout(() => controller.abort(), 55000)
+  try {
+    const steps = await requestTurn(solo ? 'chatter' : 'story', key, { last }, controller.signal)
+    return controller.signal.aborted ? [] : steps
+  } catch {
+    debugLog('story unavailable, using local animations')
+    return []
+  } finally {
+    clearTimeout(timer)
+    storyRequest = null
+  }
+})
 
 function debugLog(message) {
   const file = process.env.DAFEIYU_DESKTOP_DEBUG_LOG
@@ -129,6 +304,11 @@ function createWindow() {
     win.setAlwaysOnTop(true, 'screen-saver')
   }
   win.setMenuBarVisibility(false)
+  if (process.platform === 'darwin') {
+    win.webContents.on('context-menu', voiceMenu)
+    win.webContents.on('render-process-gone', () => voice?.stop())
+    win.webContents.on('did-start-loading', () => voice?.stop())
+  }
   win.loadFile(path.join(__dirname, 'index.html'))
   win.once('ready-to-show', () => {
     if (win && !win.isDestroyed()) win.showInactive()
@@ -146,6 +326,9 @@ function createWindow() {
     }
   })
   win.on('closed', () => {
+    configureVoice(null)
+    storyEnabled = false
+    configureStory(null)
     win = null
     if (pollTimer) clearInterval(pollTimer)
     pollTimer = null
@@ -166,17 +349,26 @@ async function pollState() {
     if (!data || data.ok === false) throw new Error('invalid state')
     offlineCount = 0
     if (win && !win.isDestroyed()) {
+      storyEnabled = Boolean(configureStory(data))
+      configureVoice(data)
       win.webContents.send('pet-state', {
         offline: false,
         state: typeof data.state === 'string' ? data.state : 'idle',
         showPet: data.showPet !== false,
         petDisplay: data.petDisplay || '',
+        desktopActivity: data.desktopActivity,
+        desktopModel: data.desktopModel,
+        speech: data.speech,
+        storyRevision,
       })
     }
   } catch {
     offlineCount += 1
-    if (win && !win.isDestroyed()) {
-      win.webContents.send('pet-state', { offline: offlineCount >= 2, state: 'idle' })
+    if (offlineCount >= 2 && win && !win.isDestroyed()) {
+      storyEnabled = false
+      configureStory(null)
+      // Temporary polling failures are not an instruction to disable wake.
+      win.webContents.send('pet-state', { offline: true, state: 'idle' })
     }
   }
 }
@@ -210,6 +402,10 @@ ipcMain.on('pet-hit-regions', (event, regions) => {
 })
 
 app.whenReady().then(() => {
+  const stopAudio = () => { preview?.abort(); voice?.stop() }
+  powerMonitor.on('lock-screen', stopAudio)
+  powerMonitor.on('suspend', stopAudio)
+  if (process.platform === 'darwin') loadSpeakers()
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
   createWindow()
   if (parentPid > 1) {
@@ -231,6 +427,14 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  preview?.abort()
+  voice?.stop()
   if (pollTimer) clearInterval(pollTimer)
   if (clickThroughTimer) clearInterval(clickThroughTimer)
+})
+
+// The host closes its companion with SIGTERM when the display mode changes.
+process.once('SIGTERM', () => {
+  voice?.stop()
+  app.quit()
 })

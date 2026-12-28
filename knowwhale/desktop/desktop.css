@@ -10,58 +10,60 @@ html, body {
   cursor: grab;
 }
 body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
-.pet {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 4px 6px 6px;
-  outline: none;
-  touch-action: none;
+.pet { position: relative; width: 100%; height: 100%; touch-action: none; }
+.pet * { pointer-events: none; }
+#mic {
+  position: absolute;
+  z-index: 3;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: #123952eb;
+  color: white;
+  font-size: 11px;
+  line-height: 16px;
+}
+#mic::before { content: '●'; color: #62edcf; margin-right: 5px; }
+#mic.off { background: #344154d9; }
+#mic.off::before { color: #c8d4e2; }
+.pet[data-action="voice"] .bubble {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  border-color: #68bcb7;
 }
 .bubble {
-  box-sizing: border-box;
-  align-self: flex-end;
+  position: absolute;
+  z-index: 2;
+  bottom: 197px;
+  right: 10px;
   max-width: 206px;
-  margin: 0 4px 0 0;
+  box-sizing: border-box;
   padding: 7px 11px;
-  border: 1px solid rgba(61, 103, 148, 0.2);
+  border: 1px solid rgba(61, 103, 148, .2);
   border-radius: 15px 15px 4px 15px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, .96);
   color: #24364f;
   font-size: 12.5px;
   line-height: 1.45;
-  text-align: left;
   word-break: break-word;
-  box-shadow: 0 7px 22px rgba(17, 45, 77, 0.2);
-  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(17, 45, 77, .16);
 }
+.bubble.story { border-color: #9baff4; background: linear-gradient(110deg, #edf6ff, #fff); }
+.bubble.story::before { content: '✦'; color: #4e74df; margin-right: 5px; }
 .stage {
-  position: relative;
+  position: absolute;
+  bottom: 6px;
+  left: calc(50% - 80px);
   width: 160px;
   height: 187px;
-  margin-top: 1px;
-  overflow: hidden;
-  flex: 0 0 auto;
-  transform-origin: 50% 92%;
-  animation: bob 3.8s ease-in-out infinite;
-  pointer-events: none;
+  transform-origin: 50% 90%;
 }
-.fallback {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  opacity: 1;
-  transition: opacity .18s ease;
-  pointer-events: none;
-}
-.fallback.is-hidden { opacity: 0; }
+.fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .clip {
   position: absolute;
   top: -18.571%;
@@ -71,15 +73,77 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   max-width: none;
   object-fit: fill;
   opacity: 0;
-  transition: opacity .18s ease;
-  pointer-events: none;
 }
 .clip.is-playing { opacity: 1; }
-@keyframes bob {
-  0%, 100% { transform: translateY(0) rotate(-1deg); }
-  50% { transform: translateY(-5px) rotate(1.4deg); }
+#effects { position: absolute; inset: 0; }
+.particle { position: absolute; line-height: 1; text-align: center; }
+.orb {
+  box-sizing: border-box;
+  border: 1px solid #fff;
+  background: radial-gradient(circle at 28% 24%, white 0 8%, transparent 12%), linear-gradient(145deg, #85ebff9c, #d2d6ff38 54%, #5ebcffba);
+  box-shadow: 0 0 3px #478fe5aa, inset 0 -2px 4px #5fcaf3a8;
+  border-radius: 50%;
 }
-@media (prefers-reduced-motion: reduce) {
-  .stage { animation: none; }
-  .fallback, .clip { transition: none; }
+.heart { color: #ff709a; text-shadow: 0 1px 2px white, 0 0 6px #ff90b8; }
+.star, .sleep { color: #ffe385; text-shadow: 0 1px 3px #b96d22, 0 0 6px #ffeca1; }
+.sleep { color: #f4fbff; font-weight: 800; text-shadow: 0 1px 3px #344b95, 0 0 5px #79c8ff; }
+.light { background: #fffde5; border-radius: 50%; box-shadow: 0 0 6px 3px #ffda66, 0 0 14px 6px #ffe27aab; }
+.fish { filter: drop-shadow(0 1px 2px #31549170); }
+.fish::before, .fish::after { content: ''; position: absolute; }
+.fish::before {
+  inset: 19% 14% 19% 0;
+  border: 1px solid #fff;
+  border-radius: 65% 48% 48% 65%;
+  background: radial-gradient(circle at 24% 42%, #1d3a76 0 9%, transparent 12%), linear-gradient(#48cbef 35%, #9feafe 65%, white);
+}
+.fish::after {
+  inset: 19% -11% 19% 74%;
+  background: #49c4f7;
+  clip-path: polygon(0 50%, 100% 0, 85% 50%, 100% 100%);
+  transform-origin: left;
+  animation: fin .28s ease-in-out infinite alternate;
+}
+@keyframes fin { to { transform: rotate(16deg) scaleX(.65); } }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+@keyframes chase {
+  23%, 32% { transform: translate(-19px, -5px) rotate(-4deg); }
+  56% { transform: translate(0, 1px); }
+  73%, 83% { transform: translate(18px, -6px) rotate(4deg); }
+}
+@keyframes dance {
+  0%, 50%, 100% { transform: translateY(0); }
+  14% { transform: translate(-9px, -12px) rotate(-6deg); }
+  26% { transform: translate(-15px, 1px) rotate(-4deg); }
+  39% { transform: translate(-7px, -8px) rotate(2deg); }
+  64% { transform: translate(9px, -12px) rotate(6deg); }
+  76% { transform: translate(15px, 1px) rotate(4deg); }
+  89% { transform: translate(7px, -8px) rotate(-2deg); }
+}
+@keyframes drift {
+  15% { transform: translate(-11px,-10px) rotate(-3deg); }
+  30% { transform: translate(-22px, 2px); }
+  52% { transform: translate(0, -12px) rotate(4deg); }
+  71% { transform: translate(22px, 2px); }
+  87% { transform: translate(10px,-7px) rotate(-3deg); }
+}
+@keyframes carry { from { transform: translateY(-4px) rotate(-6deg); } to { transform: translateY(-4px) rotate(6deg); } }
+@keyframes hop {
+  0%, 57%, 100% { transform: translateY(0); }
+  28% { transform: translateY(-17px) rotate(-4deg); }
+  77% { transform: translateY(-6px) rotate(2deg); }
+}
+@keyframes land {
+  0% { transform: translateY(-10px); }
+  27% { transform: translateY(5px) rotate(3deg); }
+  56% { transform: translateY(-4px) rotate(-2deg); }
+  82% { transform: translateY(1px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage { animation: bob 4s ease-in-out infinite; }
+  [data-action="chase"] .stage, [data-action="glow"] .stage { animation: chase 10s ease-in-out; }
+  [data-action="drift"] .stage { animation: drift 10s ease-in-out; }
+  [data-action="dance"] .stage { animation: dance 2.5s ease-in-out 4; }
+  [data-action="carry"] .stage { transform-origin: 50% 20%; animation: carry .55s ease-in-out infinite alternate; }
+  [data-action="heart"] .stage, [data-action="tickle"] .stage { animation: hop .72s ease-in-out; }
+  [data-action="land"] .stage { animation: land .65s ease-in-out; }
 }

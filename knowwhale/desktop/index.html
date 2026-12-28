@@ -8,12 +8,16 @@
 </head>
 <body>
   <div id="pet" class="pet" role="img" aria-label="知鲸桌面浮宠">
+    <div id="mic" hidden></div>
     <div id="bubble" class="bubble">……</div>
-    <div class="stage">
+    <div class="stage" id="stage">
       <img id="fallback" class="fallback" src="../icon.png" alt="" draggable="false">
-      <video id="clip" class="clip" muted loop playsinline preload="auto" aria-hidden="true"></video>
+      <video class="clip" muted loop playsinline preload="auto" aria-hidden="true"></video>
+      <video class="clip" muted loop playsinline preload="auto" aria-hidden="true"></video>
     </div>
+    <div id="effects" aria-hidden="true"></div>
   </div>
+  <script src="play.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

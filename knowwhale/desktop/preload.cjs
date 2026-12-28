@@ -1,6 +1,14 @@
 const { contextBridge, ipcRenderer } = require('electron')
+require('./microphone.cjs')
 
 contextBridge.exposeInMainWorld('dyxDesktop', {
+  voiceSupported: process.platform === 'darwin',
+  requestPlan(last) { return ipcRenderer.invoke('pet-story', last) },
+  onVoice(callback) {
+    const listener = (_event, { phase, line }) => callback({ phase, line })
+    ipcRenderer.on('pet-voice', listener)
+    return () => ipcRenderer.removeListener('pet-voice', listener)
+  },
   onState(callback) {
     const listener = (_event, payload) => callback(payload)
     ipcRenderer.on('pet-state', listener)

@@ -47,25 +47,23 @@ window.__ModuleLoader__.load({
       ['actionsLocalBusy', '整理中', 'Sorting'],
       ['actionsAi', 'AI 深度蒸馏', 'AI distillation'],
       ['actionsAiBusy', '蒸馏中', 'Distilling'],
-      ['actionsNote', '只有 AI 蒸馏会调用模型，探索和本机整理不消耗模型额度。', 'Only AI distillation uses a model. Exploration and local sorting use no model quota.'],
+      ['actionsNote', '探索和本机整理不消耗模型额度。', 'Exploration and local sorting use no model quota.'],
       ['modelLabel', '蒸馏模型', 'Distillation model'],
       ['modelDefault', '跟随 DSH 默认模型', 'Follow DSH default'],
-      ['modelQ4', '本机 8080 · Qwen3.5 27B 原版 Q4', 'Local 8080 · Qwen3.5 27B Original Q4'],
-      ['modelQ5', '本机 8081 · Qwen3.5 27B 去审查版 Q5', 'Local 8081 · Qwen3.5 27B Uncensored Q5'],
-      ['modelInvalid', '请重新选择模型', 'Select a model again'],
-      ['modelLocal', '摘录仅在本机处理。连接失败时保留规则整理结果，不切换到云端。', 'Excerpts stay on this device. If the connection fails, only the rule-based result is kept.'],
-      ['modelDsh', '少量摘录将交给 {model}，可能发往云端并消耗额度。', 'A few excerpts will go to {model}. This may use a cloud service and consume quota.'],
-      ['modelCheck', '检查连接', 'Check connection'],
-      ['modelChecking', '检查中…', 'Checking…'],
-      ['modelConnected', '已连接 · {model}', 'Connected · {model}'],
-      ['modelCatalog', '载入 DSH 模型', 'Load DSH models'],
-      ['modelRefresh', '刷新 DSH 模型', 'Refresh DSH models'],
-      ['modelFetching', '读取中…', 'Loading…'],
-      ['modelChoices', '固定使用 DSH 模型', 'Pin a DSH model'],
-      ['modelLoaded', '已载入 {n} 个模型，请在下拉菜单中选择。', 'Loaded {n} models. Choose one from the menu.'],
+      ['modelDsh', '蒸馏时会把资料摘录发送到 {model}。网络模型可能产生费用。', 'Distillation sends excerpts to {model}. Online models may incur charges.'],
+      ['modelRefresh', '刷新列表', 'Refresh list'],
+      ['modelFetching', '同步中…', 'Syncing…'],
+      ['modelManage', '管理 DSH 模型', 'Manage DSH models'],
+      ['modelSource', '本机和网络模型都来自 DSH「设置 → 模型」。在这里为知鲸分配用途。', 'Choose from local and online models in DSH Settings → Models.'],
+      ['modelMissing', '列表中未找到 · {model}', 'Not in catalog · {model}'],
+      ['modelCost', '使用网络模型会向对应供应商发送数据，可能产生费用。桌宠空闲时也会按设定间隔请求模型。', 'Online models send data to the selected provider and may incur charges, including scheduled idle requests.'],
+      ['distillHint', '仅在 AI 蒸馏时发送资料摘录。', 'Excerpts are sent only during AI distillation.'],
+      ['voiceModel', '语音对话', 'Voice chat'],
+      ['voiceDisabled', '关闭语音对话', 'Voice chat off'],
+      ['voiceHint', '转写文字存入 DSH 标准会话，可调用工具。录音留在本机。', 'Transcripts are saved in standard DSH sessions with tools. Audio stays on this device.'],
+      ['chatterHint', '小剧场开启后，交替生成一句短台词。', 'Alternates with stories when pet stories are enabled.'],
       ['modelPartial', '部分供应商的模型列表暂时不可用。', 'Some providers could not list their models.'],
       ['modelEmpty', '未找到其他可选模型。', 'No additional models found.'],
-      ['modelSaved', '蒸馏模型已保存', 'Distillation model saved'],
       ['modelReload', '请重新加载知鲸插件后再配置模型。', 'Reload the KnowWhale plugin to configure a model.'],
       ['actionsWanderFirst', '先探索目录，读到文件后即可整理。', 'Explore a folder first to collect files.'],
       ['actionsIdle', '空闲中', 'Idle'],
@@ -106,6 +104,35 @@ window.__ModuleLoader__.load({
       ['petDisplayDesktop', '仅桌面', 'Desktop only'],
       ['petDisplayBoth', '应用内 + 桌面', 'Both DSH and desktop'],
       ['petDisplayOff', '不显示', 'Hidden'],
+      ['desktopActivity', '桌宠活跃度', 'Desktop pet activity'],
+      ['desktopVoice', 'macOS 可右键桌宠开启语音唤醒。说「DeepSeek」开始聊天，说「休息吧」结束对话。右键关闭后释放麦克风。', 'On macOS, right-click the desktop pet to enable voice wake. Say “DeepSeek” to chat and “休息吧” to end the conversation. Right-click to turn off the microphone.'],
+      ['desktopReload', '重启 DSH 后可设置桌宠活跃度和小剧场。', 'Restart DSH to configure pet activity and stories.'],
+      ['desktopActivityHint', '空闲时轻点逗它玩，拖动可换位置。安静模式关闭自主小动作。', 'Tap to play while idle, or drag to move. Quiet mode turns off spontaneous play.'],
+      ['activityLively', '活泼', 'Lively'],
+      ['activityRelaxed', '悠闲', 'Relaxed'],
+      ['activityQuiet', '安静', 'Quiet'],
+      ['desktopModel', '桌宠小剧场', 'Pet stories'],
+      ['desktopRandom', '随机动作', 'Random actions'],
+      ['desktopModelHint', '空闲时编排动作和台词。模型不可用时播放随机动作。', 'Plans actions and lines while idle. Random actions continue if unavailable.'],
+      ['profiles', '模型配置', 'Models'],
+      ['saveProfile', '保存', 'Save'],
+      ['roles', '模型分配', 'Model assignments'],
+      ['behaviour', '自主行为', 'Pet behavior'],
+      ['speech', '主动说话频率', 'Idle speech'],
+      ['silent', '安静', 'Silent'],
+      ['normal', '适中', 'Moderate'],
+      ['chatty', '话痨', 'Chatty'],
+      ['speechHint', '安静时只做动作，点击反馈和工作提示照常显示。', 'Silent mode keeps gestures, tap reactions and task updates.'],
+      ['chatterModel', '日常碎碎念', 'Idle remarks'],
+      ['follow', '跟随小剧场', 'Use story model'],
+      ['storyInterval', '思考间隔', 'Planning interval'],
+      ['autoPace', '智能调节', 'Adaptive'],
+      ['paceHint', '小剧场和碎碎念轮流生成。智能模式根据活跃度和说话频率，在 1 到 5 分钟之间调节。', 'Scenes and remarks alternate. Adaptive timing ranges from 1 to 5 minutes based on activity and speech.'],
+      ['personality', '性格设定', 'Personality'],
+      ['personaPlaceholder', '好奇、贪吃、有点懒，偶尔犯傻。喜欢给海底的朋友们起外号。', 'Curious, snack-loving and a little lazy. Loves nicknames for underwater friends.'],
+      ['personaHint', '最多 300 字，会发给所选桌宠和语音模型。留空使用默认性格。', 'Up to 300 characters, sent to the selected pet and voice models. Leave blank for the default.'],
+      ['enableDesktop', '在「显示与作息」里开启桌面浮窗后，自主行为才会生效。', 'Enable the desktop pet in Display & routines to use these settings.'],
+      ['enableModel', '在「模型配置」里给小剧场选择模型，即可设置思考间隔和性格。', 'Select a story model in Models to adjust timing and personality.'],
       ['desktopStarting', '桌面浮窗正在启动…', 'Starting desktop pet…'],
       ['desktopRunning', '桌面浮窗正在运行 · 可拖动调整位置', 'Desktop pet is running · drag to move'],
       ['desktopError', '桌面浮窗没有启动：{error}', 'Desktop pet did not start: {error}'],
@@ -275,9 +302,6 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-model-box .dyx-model-row:last-child { margin-top: 14px; }
 .dyx-actions [aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .dyx-model-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
-.dyx-model-field { display: flex; flex: 1 1 330px; align-items: center; gap: 12px; min-width: 0; max-width: 520px; }
-.dyx-model-field > span { flex: none; font-size: 13px; font-weight: 550; }
-.dyx-model-field .dyx-select { flex: 1; width: 100%; text-overflow: ellipsis; }
 .dyx-model-box .dyx-actions-note { margin: 7px 0 0; overflow-wrap: anywhere; }
 .dyx-model-box .dyx-model-result { color: var(--blue); }
 .dyx-model-result.is-error { color: var(--dsw-alias-state-error-primary); }
@@ -344,6 +368,26 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--dsw-alias-border-l1); font-size: 13px; }
 .dyx-setting-row .dyx-setting-copy { min-width: 0; }
 .dyx-setting-row .dyx-select { flex: 0 0 auto; max-width: 170px; }
+.dyx-config-tabs { border-bottom: 1px solid var(--line); margin-bottom: 18px; flex-wrap: wrap; }
+.dyx-config-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dyx-config-title h2 { margin: 0; }
+.dyx-config .dyx-model-row { gap: 6px; }
+.dyx-config .dyx-setting-row { flex-wrap: wrap; }
+.dyx-config .dyx-setting-copy { flex: 1 1 190px; overflow-wrap: anywhere; }
+.dyx-config .dyx-setting-row select { max-width: min(100%, 320px); text-overflow: ellipsis; }
+.dyx-config .dyx-model-result { color: var(--blue); font-size: 12px; }
+.dyx-config .dyx-model-result.is-error { color: var(--dsw-alias-state-error-primary); }
+.dyx-config .dyx-actions-note { margin: 6px 0 12px; }
+.dyx-profile-wide { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
+.dyx-profile-wide { grid-column: 1/-1; }
+.dyx-config textarea { width: 100%; min-height: 82px; padding: 10px; line-height: 1.6; resize: vertical; }
+.dyx-model-box .dyx-role { flex-wrap: wrap; padding: 16px 0; }
+.dyx-model-box .dyx-role .dyx-setting-copy { flex: 1 1 230px; }
+.dyx-model-box .dyx-role .dyx-select { width: 320px; max-width: 100%; text-overflow: ellipsis; }
+.dyx-model-box > .dyx-config-title + .dyx-actions-note { margin-bottom: 15px; }
+@container (max-width: 560px) {
+  .dyx-config-tabs .dyx-tab { max-width: 33%; font-size: 12px; }
+}
 .dyx-log { padding: 6px 0; }
 .dyx-log-row { padding: 13px 0; border-bottom: 1px solid var(--line); display: flex; align-items: flex-start; gap: 10px; font-size: 12.4px; line-height: 1.55; }
 .dyx-log-time { flex: 0 0 auto; min-width: 38px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
@@ -460,12 +504,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
   .dyx-toolbar { margin-top: 12px; }
   .dyx-root { gap: 12px; padding: 18px 0; }
   .dyx-card { padding: 16px; }
-  .dyx-model-field { flex: 1 1 100%; max-width: none; }
 }
 @container (max-width: 560px) {
   .dyx-schedule, .dyx-tab svg, .dyx-stat-label svg { display: none; }
-  .dyx-model-field { flex-direction: column; align-items: stretch; gap: 6px; }
-  .dyx-model-field .dyx-select { flex: none; }
   .dyx-stat + .dyx-stat { margin-left: 16px; padding-left: 16px; }
   .dyx-stats { margin-bottom: 22px; }
   .dyx-tab { font-size: 13px; gap: 4px; }
@@ -892,17 +933,48 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       const [warning, setWarning] = useState('');
       const [pending, setPending] = useState('');
       const [catalog, setCatalog] = useState([]);
-      const [modelNotice, setModelNotice] = useState(null);
+      const [catalogStatus, setCatalogStatus] = useState({});
+      const [catalogVersion, setCatalogVersion] = useState(0);
       const stateRevision = useRef(0);
       const [pathInput, setPathInput] = useState('');
       const [labelInput, setLabelInput] = useState('');
       const [tab, setTab] = useState('roots');
       const [adding, setAdding] = useState(false);
       const [showModel, setShowModel] = useState(false);
+      const [settingsTab, setSettingsTab] = useState('settingsTitle');
+      const [persona, setPersona] = useState(null);
       const [showSettings, setShowSettings] = useState(false);
       const [reloadKey, setReloadKey] = useState(0);
       const [showAllMemories, setShowAllMemories] = useState(false);
       const [showAllSkills, setShowAllSkills] = useState(false);
+
+      const showCatalog = showSettings ? settingsTab === 'profiles' : showModel;
+      const unified = state?.settings?.voiceModel !== undefined;
+      useEffect(() => {
+        if (!showCatalog || !unified) return;
+        let alive = true;
+        let revision = 0;
+        const load = async () => {
+          const id = ++revision;
+          setCatalogStatus({ loading: true });
+          try {
+            const result = await runAction('modelCatalog');
+            if (!alive || id !== revision) return;
+            setCatalog(result.choices);
+            setCatalogStatus({ failed: result.failed, loaded: true });
+          } catch (error) {
+            if (alive && id === revision) setCatalogStatus({ error: getError(error) || t('unknownError') });
+          }
+        };
+        void load();
+        const unsubscribe = props.watchModels?.(load);
+        window.addEventListener('focus', load);
+        return () => {
+          alive = false;
+          unsubscribe?.();
+          window.removeEventListener('focus', load);
+        };
+      }, [showCatalog, unified, catalogVersion]);
 
       const refreshState = useCallback(async () => {
         const revision = ++stateRevision.current;
@@ -997,33 +1069,6 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         void execute('updateSettings', { settings: patch }, () => t('toastSaved'));
       };
 
-      const configureModel = async (action, key) => {
-        if (busy) return;
-        setPending(action);
-        setModelNotice(null);
-        setActionError('');
-        setWarning('');
-        setNotice('');
-        try {
-          const result = await runAction(action, key ? { settings: { distillModel: key } } : {});
-          if (action === 'distillCatalog') {
-            setCatalog(result.choices);
-            const text = result.choices.length ? t('modelLoaded', { n: result.choices.length }) : t('modelEmpty');
-            setModelNotice({ text: text + (result.failed ? ' ' + t('modelPartial') : '') });
-          } else if (action === 'checkDistillModel') {
-            setModelNotice({ key: state.settings.distillModel, text: t('modelConnected', { model: result.model }) });
-          } else {
-            if (result.settings?.distillModel !== key) throw new Error(t('modelReload'));
-            await refreshState();
-            setModelNotice({ key, text: t('modelSaved') });
-          }
-        } catch (error) {
-          setModelNotice({ error: true, text: getError(error) || t('unknownError') });
-        } finally {
-          setPending('');
-        }
-      };
-
       const forgetMemory = (memory) => {
         if (!window.confirm(t('memoryForgetConfirm', { title: memory.title }))) return;
         void execute('forget', { kind: 'memory', id: memory.id }, () => t('toastForgotten'));
@@ -1093,13 +1138,11 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       }[phase];
       const hasExplored = Boolean(state.counts && state.counts.files > 0);
       const selectedKey = settings.distillModel;
-      const isLocal = state.model?.kind === 'local';
-      const modelReady = Boolean(selectedKey && state.model?.available);
-      const pinned = selectedKey?.startsWith('dsh:') && !catalog.some(entry => entry.key === selectedKey);
-      const modelHint = !selectedKey ? t('modelReload')
+      const missing = key => key?.startsWith('dsh:') && !catalog.some(entry => entry.key === key);
+      const modelReady = Boolean(unified && state.model?.available && (!missing(selectedKey) || !catalogStatus.loaded));
+      const modelHint = !unified ? t('modelReload')
         : !modelReady ? state.model?.error || t('footModelUnavailable')
-        : isLocal ? t('modelLocal')
-        : t('modelDsh', { model: `${state.model.provider}/${state.model.model}` });
+        : t('modelDsh', { model: state.model.provider + '/' + state.model.model });
       const desktop = state.desktop || null;
       const desktopWanted = settings.petDisplay === 'desktop' || settings.petDisplay === 'both';
       const visibleMemories = showAllMemories ? memories : memories.slice(0, 6);
@@ -1149,45 +1192,72 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         )
       );
 
-      const renderModel = () => h('section', { className: 'dyx-card dyx-model-box' },
-        h('div', { className: 'dyx-model-row' },
-          h('label', { className: 'dyx-model-field' },
-            h('span', null, t('modelLabel')),
-            h('select', {
-              className: 'dyx-select', value: selectedKey || 'default', disabled: busy || !selectedKey,
-              'aria-label': t('modelLabel'), 'aria-describedby': 'dyx-model-hint',
-              onChange: event => void configureModel('updateSettings', event.target.value),
-            },
-              selectedKey === 'unavailable' ? h('option', { value: 'unavailable', disabled: true }, t('modelInvalid')) : null,
-              h('option', { value: 'default' }, t('modelDefault')),
-              h('option', { value: 'q4' }, t('modelQ4')),
-              h('option', { value: 'q5' }, t('modelQ5')),
-              pinned ? h('option', { value: selectedKey }, selectedKey.slice(4)) : null,
-              catalog.length ? h('optgroup', { label: t('modelChoices') },
-                catalog.map(item => h('option', { key: item.key, value: item.key }, `${item.provider} · ${item.name || item.model}`))
-              ) : null
-            )
-          ),
-          isLocal ? h('button', {
-            type: 'button', className: 'dyx-btn is-small', disabled: busy,
-            onClick: () => void configureModel('checkDistillModel'),
-          }, pending === 'checkDistillModel' ? t('modelChecking') : t('modelCheck')) : null,
-          h('button', {
-            type: 'button', className: 'dyx-btn is-small', disabled: busy || !selectedKey,
-            onClick: () => void configureModel('distillCatalog'),
-          }, pending === 'distillCatalog' ? t('modelFetching') : t(catalog.length ? 'modelRefresh' : 'modelCatalog'))
+      const options = entries => entries.map(([value, name]) => h('option', { key: value, value }, name));
+      const selectRow = (key, label, entries, hint) => h('label', { className: 'dyx-setting-row' },
+        h('span', { className: 'dyx-setting-copy' }, t(label),
+          hint ? h('span', { className: 'dyx-toggle-hint', style: { display: 'block' } }, t(hint)) : null),
+        h('select', { className: 'dyx-select', disabled: busy, value: settings[key], 'aria-label': t(label),
+          onChange: e => updateSettings({ [key]: entries.find(([value]) => String(value) === e.target.value)[0] }),
+        }, options(entries))
+      );
+
+      const groups = new Map();
+      for (const item of catalog) {
+        if (!groups.has(item.provider)) groups.set(item.provider, []);
+        groups.get(item.provider).push(item);
+      }
+      const modelRow = (field, label, hint, extra = []) => {
+        const value = settings[field];
+        const choices = [...extra, ['default', t('modelDefault')]];
+        const absent = !choices.some(([id]) => id === value) && !catalog.some(item => item.key === value);
+        const id = value?.replace(/^dsh:/, '') || '—';
+        return h('label', { className: 'dyx-setting-row dyx-role' },
+          h('span', { className: 'dyx-setting-copy' }, t(label),
+            hint ? h('span', { className: 'dyx-toggle-hint', style: { display: 'block' } }, t(hint)) : null),
+          h('select', { className: 'dyx-select', 'aria-label': t(label), title: id, value, disabled: busy,
+            onChange: e => updateSettings({ [field]: e.target.value }) },
+            absent ? h('option', { value, disabled: true }, catalogStatus.loaded ? t('modelMissing', { model: id }) : id) : null,
+            options(choices),
+            Array.from(groups, ([provider, items]) => h('optgroup', { key: provider, label: items[0].providerName },
+              items.map(item => {
+                const suffix = ' · ' + item.providerName;
+                return h('option', { key: item.key, value: item.key, title: item.model },
+                  item.name.endsWith(suffix) ? item.name : item.name + suffix);
+              })))
+          )
+        );
+      };
+      const catalogMessage = catalogStatus.error || (catalogStatus.failed ? t('modelPartial')
+        : catalogStatus.loaded && !catalog.length ? t('modelEmpty') : '');
+      const renderModel = (config = false) => !unified
+        ? h('div', { className: 'dyx-card dyx-model-box' }, t('modelReload'))
+        : h('section', { className: 'dyx-card dyx-model-box' },
+        h('div', { className: 'dyx-config-title' },
+          h('h2', { className: 'dyx-section-title' }, t(config ? 'roles' : 'actionsAi')),
+          h('div', { className: 'dyx-model-row' },
+            h('button', { className: 'dyx-mini', disabled: catalogStatus.loading,
+              onClick: () => setCatalogVersion(v => v + 1) }, t(catalogStatus.loading ? 'modelFetching' : 'modelRefresh')),
+            props.openModels ? h('button', { className: 'dyx-btn is-small', onClick: props.openModels },
+              icon('settings'), t('modelManage')) : null
+          )
         ),
-        h('p', { className: 'dyx-actions-note', id: 'dyx-model-hint' }, modelHint),
-        modelNotice && (!modelNotice.key || modelNotice.key === selectedKey)
-          ? h('p', { className: cx('dyx-actions-note dyx-model-result', modelNotice.error && 'is-error'),
-              role: modelNotice.error ? 'alert' : 'status' }, modelNotice.text) : null,
-        h('div', { className: 'dyx-model-row' },
+        h('p', { className: 'dyx-actions-note' }, t('modelSource')),
+        catalogMessage ? h('p', { className: 'dyx-model-result is-error', role: 'alert' }, catalogMessage) : null,
+        modelRow('distillModel', 'modelLabel', config ? 'distillHint' : null),
+        config ? h(React.Fragment, null,
+          modelRow('desktopModel', 'desktopModel', 'desktopModelHint', [['off', t('desktopRandom')]]),
+          modelRow('chatterModel', 'chatterModel', 'chatterHint', [['follow', t('follow')]]),
+          modelRow('voiceModel', 'voiceModel', 'voiceHint', [['off', t('voiceDisabled')]]),
+          h('p', { className: 'dyx-actions-note' }, t('modelCost'))
+        ) : h(React.Fragment, null,
+          h('p', { id: 'dyx-model-hint', className: 'dyx-actions-note' }, modelHint),
+          h('div', { className: 'dyx-model-row' },
           h('button', {
             type: 'button', className: 'dyx-btn is-primary', disabled: busy || !hasExplored || !modelReady,
             'aria-busy': pending === 'distillAi', 'aria-describedby': 'dyx-model-hint', onClick: () => distill(true),
           }, icon('spark'), pending === 'distillAi' ? t('actionsAiBusy') : t('runAI')),
           h('span', { className: 'dyx-fine' }, t(hasExplored ? 'actionsNote' : 'actionsWanderFirst'))
-        )
+        ))
       );
 
       const renderRoots = () => h('section', { 'aria-label': t('rootsTitle') },
@@ -1272,7 +1342,40 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
             )))
         : h('div', { className: 'dyx-empty' }, t('activityEmpty'));
 
-      const renderSettings = () => h(React.Fragment, null,
+      const renderBehavior = () => h('section', { className: 'dyx-card' },
+        h('h2', { className: 'dyx-section-title' }, t('behaviour')),
+        !desktopWanted ? h('p', { className: 'dyx-actions-note' }, t('enableDesktop')) : null,
+        selectRow('desktopActivity', 'desktopActivity', [
+          ['lively', t('activityLively')], ['relaxed', t('activityRelaxed')], ['quiet', t('activityQuiet')],
+        ], 'desktopActivityHint'),
+        selectRow('speech', 'speech', [['silent', t('silent')], ['normal', t('normal')], ['chatty', t('chatty')]], 'speechHint'),
+        settings.desktopModel === 'off'
+          ? h('button', { className: 'dyx-link', onClick: () => setSettingsTab('profiles') }, t('enableModel'))
+          : h(React.Fragment, null,
+              selectRow('storyInterval', 'storyInterval', [
+                ['auto', t('autoPace')], ...[1, 3, 5].map(n => [n, t('settingsMinutes', { n })]),
+              ], 'paceHint'),
+              h('label', { className: 'dyx-profile-wide' }, t('personality'),
+                h('textarea', { className: 'dyx-input', 'aria-label': t('personality'), placeholder: t('personaPlaceholder'),
+                  value: persona ?? settings.personality, maxLength: 300, disabled: busy, onChange: e => setPersona(e.target.value) })),
+              h('div', { className: 'dyx-config-title' },
+                h('span', { className: 'dyx-toggle-hint' }, t('personaHint')),
+                h('button', { className: 'dyx-btn is-small is-primary', disabled: busy || persona === null || persona === settings.personality,
+                  onClick: async () => {
+                    if (await execute('updateSettings', { settings: { personality: persona } }, () => t('toastSaved'))) setPersona(null);
+                  } }, t('saveProfile')))
+            )
+      );
+
+      const renderSettings = () => h('div', { className: 'dyx-config' },
+        unified ? h('nav', { className: 'dyx-tabs dyx-config-tabs', 'aria-label': t('settings') },
+          ['settingsTitle', 'profiles', 'behaviour'].map(name => h('button', {
+            className: 'dyx-tab', key: name, 'aria-pressed': settingsTab === name, onClick: () => setSettingsTab(name),
+          }, t(name)))
+        ) : null,
+        unified && settingsTab === 'profiles'
+          ? renderModel(true)
+          : unified && settingsTab === 'behaviour' ? renderBehavior() : h(React.Fragment, null,
         h('section', { className: 'dyx-card' },
           h('h2', { className: 'dyx-section-title' }, t('settingsTitle')),
           activity.running && !pending ? h('p', { className: 'dyx-actions-note', style: { marginTop: '0', marginBottom: '10px' } }, t('busyHint')) : null,
@@ -1329,7 +1432,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
                 : desktop && desktop.error
                   ? t('desktopError', { error: desktop.error })
                   : t('desktopStarting'))
-            : null
+            : null,
+          desktopWanted && desktop?.running ? h('p', { className: 'dyx-actions-note' }, t('desktopVoice')) : null,
+          !unified ? h('p', { className: 'dyx-actions-note' }, t('desktopReload')) : null
         ),
         h('footer', { className: 'dyx-foot' },
           h('div', { className: 'dyx-foot-row' },
@@ -1351,7 +1456,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
             }, t('copy'))
           ),
           h('div', { className: 'dyx-foot-row' }, h('span', null, modelText))
-        )
+        ))
       );
 
       return h('div', { className: 'dyx-page' },
@@ -1589,7 +1694,17 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
           name: 'main',
           key: PANEL_ID,
           locale: NS,
-          inject: () => ({ t }),
+          inject: () => ({
+            t,
+            openModels: ctx.get?.('settingsNavigation') ? () => ctx.get('settingsNavigation')?.open({ section: 'models' }) : null,
+            watchModels: refresh => {
+              const remote = ctx.get?.('remote');
+              if (!remote?.$on) return;
+              const off = ['llm/adapters-updated', 'llm/models-updated', 'settings/document-updated',
+                'credentials/record-updated', 'credentials/reference-updated'].map(event => remote.$on(event, refresh));
+              return () => off.forEach(unsubscribe => unsubscribe());
+            },
+          }),
         }, FishPage));
 
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({

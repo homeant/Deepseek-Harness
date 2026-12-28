@@ -19,6 +19,7 @@
     "cordis.patch.yml",
     "lib",
     "desktop",
+    "tts",
     "assets",
     "locale/*.json",
     "icon.png",
@@ -28,7 +29,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "check": "node --check index.js && node --check client.js && node --check lib/explorer.mjs && node --check lib/distill-models.mjs && node --check lib/text.mjs && node --check lib/assets.mjs && node --check lib/desktop.mjs && node --check lib/web.mjs && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/renderer.js && node --check desktop/geometry.cjs"
+    "check": "node --check index.js && node --check client.js && node --check lib/explorer.mjs && node --check lib/voice-session.mjs && node --check lib/distill-models.mjs && node --check lib/text.mjs && node --check lib/assets.mjs && node --check lib/desktop.mjs && node --check lib/web.mjs && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/play.js && node --check desktop/planner.mjs && node --check desktop/renderer.js && node --check desktop/geometry.cjs && node --check desktop/voice.cjs && node --check desktop/microphone.cjs && node --check desktop/voice-worklet.js && node --check desktop/qwen-tts.cjs"
   },
   "dsh": {
     "bundle": {
