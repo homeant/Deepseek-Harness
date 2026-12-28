@@ -1,0 +1,7 @@
+{
+  "name": "knowwhale-desktop-pet",
+  "version": "0.2.0",
+  "private": true,
+  "productName": "知鲸桌面浮宠",
+  "main": "main.cjs"
+}

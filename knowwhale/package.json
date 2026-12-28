@@ -1,0 +1,46 @@
+{
+  "name": "knowwhale",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "知鲸（KnowWhale）使用 dsh-pet 的蓝鲸形象，可配置显示在 DSH 应用内或桌面上，在授权目录里只读探索、蒸馏记忆与技能草稿，并具备按需感知 CPU/GPU 状态的能力。",
+  "license": "MIT",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.png"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "lib",
+    "desktop",
+    "assets",
+    "locale/*.json",
+    "icon.png",
+    "NOTICE.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/explorer.mjs && node --check lib/distill-models.mjs && node --check lib/monitor.mjs && node --check lib/text.mjs && node --check lib/assets.mjs && node --check lib/desktop.mjs && node --check lib/web.mjs && node --check desktop/main.cjs && node --check desktop/preload.cjs && node --check desktop/renderer.js && node --check desktop/geometry.cjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

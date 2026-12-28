@@ -1,0 +1,7 @@
+# 知鲸
+- insert:
+    - id: knowwhale
+      name: knowwhale
+      config:
+        dataDir: "~/.dsh/dafeiyu-explorer"
+        skillsDir: "~/.dsh/skills"
