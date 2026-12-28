@@ -27,9 +27,9 @@ export function makeTool(service) {
   return {
     name: 'dafeiyu',
     description: [
-      '知鲸（KnowWhale）在用户授权的目录里只读探索，把见闻蒸馏成记忆或技能草稿，也能按需查看本机 CPU/GPU 状态。',
+      '知鲸（KnowWhale）在用户授权的目录里只读探索，把见闻蒸馏成记忆或技能草稿。',
       'Actions:',
-      '- status: 按需查看 CPU（使用率、型号、核心数、负载、内存）与 GPU（使用率、型号、显存、温度）状态，以及已授权目录、最近探索/蒸馏和记忆/技能数量。界面不常驻显示监控数值。',
+      '- status: 查看已授权目录、最近探索和蒸馏时间、记忆与技能草稿概览，以及知鲸的设置和运行状态。',
       '- add_root / remove_root: 添加或移除一个用户指定的目录（仅读取其中的文本文件；移除目录不会删除已整理的记忆）。',
       '- explore: 在已授权目录里挑文件探索；可选 root_id 只逛某一个目录；会更新已读记录。',
       '- search: 上网搜索（复用 DSH 当前搜索服务），返回标题、链接和摘要；query 是搜索词，limit 是来源数量（1 到 10，默认 5）。只返回结果，不写入记忆。',
@@ -66,10 +66,9 @@ export function makeTool(service) {
       try {
         switch (args.action) {
           case 'status': {
-            const [monitor, snapshot] = await Promise.all([service.sampleMonitor(), service.getStateSnapshot()])
+            const snapshot = await service.getStateSnapshot()
             return {
               ok: true,
-              monitor,
               now: snapshot.now,
               roots: snapshot.roots,
               settings: snapshot.settings,

@@ -17,6 +17,7 @@ import {
 } from '../lib/text.mjs'
 import { ExplorerService, ExplorerError, renderSkillMarkdown } from '../lib/explorer.mjs'
 import { PET_ASSETS, readPetAsset } from '../lib/assets.mjs'
+import { makeTool } from '../index.js'
 
 const tempDirs = []
 
@@ -158,6 +159,23 @@ test('character assets are allow-listed and readable from the package', async ()
   const logo = await readPetAsset(root, 'logo.png')
   assert.equal(logo.contentType, 'image/png')
   assert.equal(logo.data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+})
+
+test('status needs only the explorer snapshot and returns compact summaries', async () => {
+  const snapshot = {
+    roots: [{ id: 'notes' }],
+    counts: { roots: 1, files: 6, memories: 1, skills: 1 },
+    memories: [{ id: 'm', title: 'Notes', summary: 'Recent notes', origin: 'local', points: ['detail'] }],
+    skills: [{ id: 's', name: 'Build', description: 'Build app', installedName: null, steps: ['detail'] }],
+  }
+  const tool = makeTool({ getStateSnapshot: async () => snapshot })
+  const result = await tool.execute({ action: 'status' })
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.roots, snapshot.roots)
+  assert.deepEqual(result.counts, snapshot.counts)
+  assert.deepEqual(result.latestMemories, [{ id: 'm', title: 'Notes', summary: 'Recent notes', origin: 'local' }])
+  assert.deepEqual(result.latestSkills, [{ id: 's', name: 'Build', description: 'Build app', installedName: null }])
+  assert.equal('monitor' in result, false)
 })
 
 test('explorer discovers, distills, calls a fake model, installs, forgets, and persists', async () => {

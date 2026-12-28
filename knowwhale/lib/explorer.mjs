@@ -3,7 +3,6 @@ import path from 'node:path'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { callLocal, checkLocal, listDshModels, parseModelKey, withCatalogTimeout } from './distill-models.mjs'
-import { SystemMonitor } from './monitor.mjs'
 import {
   checkFetchUrl,
   clampFetchChars,
@@ -274,13 +273,12 @@ function renderMemoryBook(state) {
 
 export class ExplorerService {
   /**
-   * @param {{config?: Record<string, any>, services?: {llm?: () => any, selection?: () => any}, monitor?: SystemMonitor, clock?: () => number, logger?: any, scheduler?: boolean}} options
+   * @param {{config?: Record<string, any>, services?: {llm?: () => any, selection?: () => any}, clock?: () => number, logger?: any, scheduler?: boolean}} options
    */
   constructor(options = {}) {
     const config = options.config ?? {}
     this.config = config
     this.services = options.services ?? {}
-    this.monitor = options.monitor ?? new SystemMonitor()
     this.clock = options.clock ?? Date.now
     this.logger = options.logger ?? null
     this.dataDir = path.resolve(expandHome(options.dataDir || config.dataDir || '~/.dsh/dafeiyu-explorer'))
@@ -544,11 +542,6 @@ export class ExplorerService {
       pet: this._petState(now),
       desktop: this._desktopStatus(),
     }
-  }
-
-  async sampleMonitor() {
-    await this.ready
-    return this.monitor.sample()
   }
 
   async getPetSnapshot() {
