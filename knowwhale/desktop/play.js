@@ -48,20 +48,27 @@ function composeMotion(action, random = Math.random) {
       return [[peak - 1, 0, 3, -lean, 'none'], [peak, reach, lift, lean, 'star'],
         [peak + 2, 0, 2, 0, 'none'], [8, -side * 8, lift + 4, -lean, accent]]
     }
+    case 'drift': {
+      // Ride a pair of waves. Cross the middle at the crest.
+      const crest = pick([4, 5])
+      return [[1, side * 7, lift + 6, lean, 'none'], [crest - 2, reach, 2, 0, 'orb'],
+        [crest, 0, lift, -lean, pick(['halo', 'orb'])], [crest + 2, -reach, 1, 0, 'none'],
+        [8, -side * 8, lift + 5, lean, 'orb']]
+    }
   }
 
-  // Alternate crests and dips. A dance keeps a steady beat, a current
-  // changes speed, and the fish or glow leads the whale from side to side.
-  const beats = action === 'dance' ? pick([6, 8]) : pick([3, 4, 5])
+  // Bounce on every beat when dancing. Pause to blow bubbles, or
+  // follow the fish or glow from side to side.
+  const beats = action === 'dance' ? pick([4, 8]) : pick([3, 4, 5])
   const cues = []
   for (let i = 0; i < beats; i++) {
     const at = Math.round((i + 1) * 8 / beats)
     const direction = i % 2 ? -1 : 1
-    const x = Math.round(reach * direction * (.65 + random() * .35))
+    const swing = action === 'bubbles' ? .35 : .65 + random() * .35
+    const x = Math.round(reach * direction * swing)
     const y = i % 2 ? pick([0, 2, -3]) : Math.round(lift * (.6 + random() * .4))
     let effect = i % 2 ? 'none' : accent
     if (action === 'bubbles') effect = 'orb'
-    if (action === 'drift') effect = pick(['none', 'orb', 'halo'])
     if (action === 'chase' || action === 'glow') effect = i === beats - 1 ? accent : 'none'
     cues.push([at, x, y, direction * lean, effect])
   }
