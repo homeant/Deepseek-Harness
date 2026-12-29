@@ -30,8 +30,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   line-height: 16px;
 }
 #mic::before { content: '●'; color: #62edcf; margin-right: 5px; }
-#mic.off { background: #344154d9; }
-#mic.off::before { color: #c8d4e2; }
 .pet[data-action="voice"] .bubble {
   display: -webkit-box;
   -webkit-box-orient: vertical;

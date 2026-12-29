@@ -244,17 +244,29 @@ test('voice animates only the speaking face and restores thinking or listening a
   const videos = [0, 1].map(() => ({ ...element(), pause() {}, async play() {},
     requestVideoFrameCallback(fn) { this.frame = fn; return 1 },
     cancelVideoFrameCallback() { this.frame = null } }))
-  const nodes = { pet: element(), mic: element(), bubble: element(), effects: element(), jaw: element(),
+  const nodes = { pet: element(), mic: { ...element(), hidden: true }, bubble: element(), effects: element(), jaw: element(),
     lips: element(), fallback: element(), stage: { ...element(), querySelectorAll: () => videos } }
   vm.runInNewContext(readFileSync(new URL('../desktop/renderer.js', import.meta.url), 'utf8'), {
     ...play, setTimeout, clearTimeout, clearInterval, requestAnimationFrame: () => 1,
     ResizeObserver: class { observe() {} },
     document: { getElementById: id => nodes[id] },
     window: { addEventListener() {}, matchMedia: element, dyxDesktop: {
-      voiceSupported: true, onVoice(fn) { onVoice = fn }, onSpeechLevel(fn) { onLevel = fn }, onState() {},
+      onVoice(fn) { onVoice = fn }, onSpeechLevel(fn) { onLevel = fn }, onState() {},
     } },
   })
   const session = new VoiceSession({}, onVoice)
+  assert.equal(nodes.mic.hidden, true)
+  session.show('starting')
+  assert.equal(nodes.mic.hidden, false)
+  session.standby()
+  assert.equal(nodes.mic.hidden, true)
+  onVoice({ phase: 'hearing' })
+  assert.equal(nodes.mic.hidden, true)
+  assert.equal(nodes.mic.textContent, '')
+  session.show('recognizing')
+  session.standby()
+  assert.equal(nodes.mic.hidden, true)
+  assert.equal(nodes.mic.textContent, '')
   session.show('thinking', '今天几号？')
   await new Promise(resolve => setImmediate(resolve))
   const clip = videos[0].src
@@ -290,8 +302,15 @@ test('voice animates only the speaking face and restores thinking or listening a
   assert.equal(nodes.jaw.style.transform, closed)
   assert.equal(videos[0].dataset.clip, 'idle')
   assert.equal(nodes.mic.textContent, '正在听')
+  assert.equal(nodes.mic.hidden, false)
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(videos[1].frame, null)
+  onVoice({ phase: 'hearing' })
+  assert.equal(nodes.mic.hidden, true)
+  assert.equal(nodes.mic.textContent, '')
+  session.stop()
+  assert.equal(nodes.mic.hidden, true)
+  assert.equal(nodes.mic.textContent, '')
 })
 
 test('wake and follow-up recognizers change on the next utterance without closing the session', async () => {

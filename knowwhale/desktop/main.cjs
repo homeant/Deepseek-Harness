@@ -450,7 +450,6 @@ async function pollState() {
       void creation.poll(data, voice, dragActive || !!preview || learnedClips === null)
       win.webContents.send('pet-state', {
         offline: false,
-        wakeWord: data.wakeWord,
         state: typeof data.state === 'string' ? data.state : 'idle',
         showPet: data.showPet !== false,
         petDisplay: data.petDisplay || '',

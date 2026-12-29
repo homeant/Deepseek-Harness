@@ -3,7 +3,6 @@ require('./microphone.cjs')
 
 contextBridge.exposeInMainWorld('dyxDesktop', {
   reactions: require('./reaction-catalog.json'),
-  voiceSupported: process.platform === 'darwin',
   stage(rest, reduced) { ipcRenderer.send('pet-stage', rest, reduced) },
   requestPlan(last) { return ipcRenderer.invoke('pet-story', last) },
   onSpeechLevel(callback) {

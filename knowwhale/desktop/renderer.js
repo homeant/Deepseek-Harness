@@ -282,9 +282,6 @@ desktop?.onReaction?.(name => director.react(name))
 let voiceFrame = null
 let learnedTimer
 let errorTimer
-let micTimer
-let checkingWake = false
-let wakeWord = 'DeepSeek'
 let micPhase = 'off'
 let mouthTimer
 function setMouth(level, form = 0, beat) {
@@ -305,13 +302,11 @@ desktop?.onSpeechLevel((level, form, beat) => {
   }
   if (voiceFrame.clip === 'speaking' || level === null) setMouth(level ?? 0, form, beat)
 })
-function showMic(label, off = false) {
+function showMic(label = '') {
   mic.textContent = label
-  mic.hidden = false
-  mic.classList.toggle('off', off)
+  mic.hidden = !label
   scheduleHitRegions()
 }
-if (desktop?.voiceSupported) showMic('语音已关 · 右键开启', true)
 function refresh() {
   if (voiceFrame) {
     director.update({ state: 'voice', reduced: motion.matches })
@@ -328,24 +323,19 @@ desktop?.onVoice(({ phase, line, feedback, afterSpeech }) => {
   setMouth(0)
   clearTimeout(learnedTimer)
   clearTimeout(errorTimer)
-  clearTimeout(micTimer)
   micPhase = phase
-  const missed = phase === 'standby' && !line && checkingWake
-  checkingWake = phase === 'recognizing' && !line
   if (phase === 'hearing') {
     resumeListening()
-    return showMic('听到声音了…')
+    return showMic()
   }
   // Keep the thinking animation while DSH waits. The bubble explains what to confirm.
   const displayPhase = phase === 'approval' ? 'thinking' : phase
   const labels = {
-    starting: '准备中', standby: '等待「' + wakeWord + '」', recognizing: '语音识别中',
+    starting: '准备中', recognizing: '语音识别中',
     thinking: '正在思考中', speaking: '说话中', listening: '正在听',
     asking: '正在询问', confirming: '请说「确认」或「取消」',
-    off: '语音已关 · 右键开启',
   }
-  showMic(missed ? '未听清「' + wakeWord + '」' : labels[displayPhase], phase === 'off')
-  if (missed) micTimer = setTimeout(() => showMic(labels.standby), 1800)
+  showMic(labels[displayPhase])
   const transient = (phase === 'off' || phase === 'standby') && line
   const clip = transient ? feedback || 'oops' : ['thinking', 'confirming'].includes(displayPhase) ? 'thinking'
     : ['speaking', 'asking'].includes(phase) ? 'speaking' : 'idle'
@@ -368,13 +358,6 @@ desktop?.onState(data => {
   payload = data
   if (voiceFrame?.learned && (data.offline || data.state !== 'idle' ||
       !data.motionClips?.some(item => item.id === voiceFrame.learned.id))) resumeListening()
-  if (data.wakeWord && wakeWord !== data.wakeWord) {
-    wakeWord = data.wakeWord
-    if (micPhase === 'standby') {
-      clearTimeout(micTimer)
-      showMic('等待「' + wakeWord + '」')
-    }
-  }
   if (!voiceFrame) refresh()
 })
 motion.addEventListener('change', () => {
