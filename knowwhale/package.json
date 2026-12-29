@@ -1,7 +1,15 @@
 {
   "name": "knowwhale",
   "version": "0.0.1",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/homeant/Deepseek-Harness.git",
+    "directory": "knowwhale"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "description": "知鲸（KnowWhale）是 DeepSeek Harness 的目录探索与桌宠插件，支持本机记忆、技能草稿、AI 蒸馏、Token 用量统计和 macOS 语音对话。",
   "license": "MIT",
