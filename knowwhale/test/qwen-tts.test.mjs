@@ -1,11 +1,69 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import { buffer } from 'node:stream/consumers'
+import { setTimeout as delay } from 'node:timers/promises'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ExplorerService } from '../lib/explorer.mjs'
-import { discoverOutputs, localUrl, openAudio, outputModels } from '../lib/synthesis.mjs'
+import { discoverOutputs, localUrl, openAudio, outputModels, playOutput } from '../lib/synthesis.mjs'
+
+async function pcmServer(t, respond) {
+  const server = createServer((req, res) => {
+    req.resume()
+    res.useChunkedEncodingByDefault = false
+    res.setHeader('Connection', 'close')
+    res.setHeader('Content-Type', 'audio/pcm')
+    respond(res)
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    server.close()
+    server.closeAllConnections()
+  })
+  return { address: 'http://127.0.0.1:' + server.address().port, name: 'test', voices: [{ id: 'local:test:voice' }] }
+}
+
+test('close-delimited audio survives FIN while playback is paused at 64 KiB', async t => {
+  const pcm = Buffer.alloc(65536, 42)
+  const model = await pcmServer(t, res => {
+    res.flushHeaders()
+    setTimeout(() => res.end(pcm), 10)
+  })
+  const { source } = await openAudio(model, model.voices[0].id, 'test', AbortSignal.timeout(3000))
+  await delay(80)
+  assert.deepEqual(await buffer(source), pcm)
+})
+
+test('cancelling a stalled speech stream and failing to start the player release the connection', async t => {
+  const model = await pcmServer(t, res => res.write(Buffer.alloc(64)))
+  const id = model.voices[0].id
+  const controller = new AbortController()
+  const { source } = await openAudio(model, id, 'test', controller.signal)
+  const reading = buffer(source)
+  controller.abort()
+  await assert.rejects(reading)
+  assert.ok(source.destroyed)
+  let stream
+  const player = { playPcm(input) { stream = input; throw new Error('no player') } }
+  await assert.rejects(playOutput(null, id, 'test', AbortSignal.timeout(3000), model, player), /no player/)
+  assert.ok(stream.destroyed)
+})
+
+test('invalid or truncated audio fails the request without crashing the host', async t => {
+  const model = await pcmServer(t, res => {
+    res.setHeader('Content-Length', '2048')
+    res.end(Buffer.alloc(64))
+  })
+  const open = async m => openAudio(m, m.voices[0].id, 'test', AbortSignal.timeout(3000))
+  const { source } = await open(model)
+  await assert.rejects(buffer(source))
+  for (const headers of [{ 'content-type': 'text/html' }, { 'x-sample-rate': '0' }, { 'content-encoding': 'gzip' }]) {
+    const bad = await pcmServer(t, res => res.writeHead(200, headers).end())
+    await assert.rejects(open(bad), /audio format/)
+  }
+})
 
 async function fixture(t) {
   const voices = ['knowwhale']
