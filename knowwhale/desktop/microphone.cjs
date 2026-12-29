@@ -39,9 +39,10 @@ async function open(id) {
     node.onprocessorerror = failed
     node.port.onmessage = event => {
       if (active !== session) return
-      if (event.data === 'started') ipcRenderer.send('pet-mic', id, 'started')
-      else if (event.data.wakeCheck) ipcRenderer.send('pet-mic', id, 'wake-check', event.data.wakeCheck)
-      else ipcRenderer.send('pet-mic', id, 'audio', event.data)
+      if (event.data.phase) session.phase = event.data.phase
+      else if (event.data === 'started') ipcRenderer.send('pet-mic', id, 'started', null, session.phase)
+      else if (event.data.wakeCheck) ipcRenderer.send('pet-mic', id, 'wake-check', event.data.wakeCheck, session.phase)
+      else ipcRenderer.send('pet-mic', id, 'audio', event.data, session.phase)
     }
     context.createMediaStreamSource(stream).connect(node).connect(context.destination)
     await context.resume()
@@ -56,7 +57,7 @@ ipcRenderer.on('pet-voice', (_event, { id, phase, appleWake }) => {
   else if (phase === 'off') close()
   else if (active?.id === id && phase !== 'hearing') {
     const listening = ['listening', 'standby', 'confirming'].includes(phase)
-    active.node?.port.postMessage(appleWake ? 'apple-wake' : listening ? 'listen' : 'pause')
+    active.node?.port.postMessage({ phase, mode: appleWake ? 'apple-wake' : listening ? 'listen' : 'pause' })
   }
 })
 window.addEventListener('pagehide', close)

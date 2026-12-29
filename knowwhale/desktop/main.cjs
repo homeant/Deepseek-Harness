@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, screen, Menu, powerMonitor, dialog } = require('electron')
+const { app, BrowserWindow, ipcMain, screen, Menu, powerMonitor, dialog, globalShortcut } = require('electron')
+const { VoiceShortcut, startFn } = require('./voice-shortcut.cjs')
 const path = require('node:path')
 const fs = require('node:fs')
 const { sanitizeRegions, anyRegionContains } = require('./geometry.cjs')
@@ -40,6 +41,14 @@ let soloNext = false
 let voice = null
 let voiceConfig = null
 let voiceId = 0
+let locked = false
+let suspended = false
+let shortcutKey = 'off'
+const shortcut = new VoiceShortcut(globalShortcut, () => {
+  if (locked || suspended || preview || !win || win.isDestroyed() || win.webContents.isCrashed()) return
+  if (voice) voice.shortcut()
+  else startVoice(true)
+}, (key, status) => console.log('kw-shortcut', key, status), () => startFn(app.getPath('userData')))
 let output = outputSelection()
 let preview
 let learnedClips = null
@@ -136,12 +145,20 @@ async function requestTurn(purpose, expectedModel, payload, signal) {
   return data.result
 }
 
+function syncShortcut() {
+  if (process.platform !== 'darwin') return
+  shortcut.configure(shortcutKey, locked || suspended ? 'paused'
+    : !voiceConfig ? 'model' : !output.speaker ? 'speaker' : '')
+}
+
 function configureVoice(data) {
   if (data) configureOutput(data)
+  shortcutKey = data?.voiceShortcut ?? 'off'
   const key = data?.voiceModel
   if (!key || key === 'off') {
     voice?.stop()
     voiceConfig = null
+    syncShortcut()
     return
   }
   if (voiceConfig?.key !== key) {
@@ -154,10 +171,11 @@ function configureVoice(data) {
   voiceConfig.followupAppleHints = data.followupAppleHints
   voiceConfig.wakeRecognizer = data.wakeRecognizer ?? 'whisper'
   voiceConfig.followupRecognizer = data.followupRecognizer ?? 'whisper'
+  syncShortcut()
   voice?.approval(data.voiceApproval || Boolean(data.voiceApprovalPending))
 }
 
-function startVoice() {
+function startVoice(temporary = false) {
   const { speaker } = output
   if (voice || !voiceConfig || !speaker || !win || win.isDestroyed()) return
   preview?.abort()
@@ -170,10 +188,11 @@ function startVoice() {
     if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line, appleWake, feedback, afterSpeech })
   }
   try {
-    if ([voiceConfig.wakeRecognizer, voiceConfig.followupRecognizer].includes('whisper')) whisperPaths()
+    if (voiceConfig.followupRecognizer === 'whisper' || (!temporary && voiceConfig.wakeRecognizer === 'whisper')) whisperPaths()
     voiceConfig.cache = app.getPath('userData')
     voiceConfig.stateUrl = stateUrl
     voice = new VoiceSession(voiceConfig, notify)
+    voice.temporary = temporary
     voice.speaker = speaker?.id
     voice.show('starting', '正在打开麦克风…')
   } catch (error) {
@@ -197,7 +216,7 @@ function voiceMenu() {
   Menu.buildFromTemplate([
     voice
       ? { label: '关闭语音唤醒并释放麦克风', click: () => voice?.stop() }
-      : { label: '开启语音唤醒「' + (voiceConfig?.wakeWord || 'DeepSeek') + '」', enabled: !!voiceConfig && !!speaker, click: startVoice },
+      : { label: '开启语音唤醒「' + (voiceConfig?.wakeWord || 'DeepSeek') + '」', enabled: !!voiceConfig && !!speaker, click: () => startVoice() },
     { label: notice, enabled: false },
     { type: 'separator' },
     { label: '日常动作', enabled: !preview && (!voice || voice.phase === 'standby'), submenu: daily },
@@ -219,15 +238,17 @@ function voiceMenu() {
   ]).popup({ window: win })
 }
 
-ipcMain.on('pet-mic', (event, id, kind, samples) => {
+ipcMain.on('pet-mic', (event, id, kind, samples, capturedPhase) => {
   if (!voice || id !== voiceId || event.sender !== win?.webContents) return
-  if (kind === 'ready' && voice.phase === 'starting') voice.standby()
+  // A queued wake recording must never become a shortcut question.
+  if (kind === 'ready') return voice.ready()
+  if (kind === 'failed') return voice.stop('麦克风不可用，请检查 Electron 录音权限')
+  if (capturedPhase !== voice.phase) return
   if (kind === 'started' && ['standby', 'listening', 'confirming'].includes(voice.phase)) {
     voice.started()
     // Feedback only. Keep the worklet collecting this utterance.
     event.sender.send('pet-voice', { id, phase: 'hearing' })
   }
-  if (kind === 'failed') voice.stop('麦克风不可用，请检查 Electron 录音权限')
   if (kind === 'wake-check') void voice.checkWake(samples)
   if (kind === 'audio') void voice.receive(samples)
 })
@@ -484,8 +505,11 @@ ipcMain.on('pet-hit-regions', (event, regions) => {
 
 app.whenReady().then(() => {
   const stopAudio = () => { preview?.abort(); voice?.stop() }
-  powerMonitor.on('lock-screen', stopAudio)
-  powerMonitor.on('suspend', stopAudio)
+  locked = powerMonitor.getSystemIdleState(1) === 'locked'
+  powerMonitor.on('lock-screen', () => { locked = true; syncShortcut(); stopAudio() })
+  powerMonitor.on('unlock-screen', () => { locked = false; syncShortcut() })
+  powerMonitor.on('suspend', () => { suspended = true; syncShortcut(); stopAudio() })
+  powerMonitor.on('resume', () => { suspended = false; syncShortcut() })
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
   createWindow()
   if (parentPid > 1) {
@@ -507,6 +531,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  shortcut.close()
   preview?.abort()
   voice?.stop()
   if (pollTimer) clearInterval(pollTimer)

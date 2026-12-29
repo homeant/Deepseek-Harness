@@ -84,7 +84,27 @@ class VoiceSession {
     this.notify({ phase, line, feedback, afterSpeech })
   }
 
+  ready() {
+    if (this.phase !== 'starting') return
+    if (this.temporary) this.listen('我在听，请说…')
+    else this.standby()
+  }
+
+  shortcut() {
+    if (this.phase !== 'standby') return
+    this.check?.abort()
+    this.check = null
+    this.listen('我在听，请说…')
+  }
+
+  listen(line, afterSpeech) {
+    clearTimeout(this.timer)
+    this.show('listening', line, undefined, afterSpeech)
+    this.timer = setTimeout(() => this.standby(), 15000)
+  }
+
   standby(line = '', feedback) {
+    if (this.temporary) return this.stop(line)
     this.clearApproval()
     clearTimeout(this.timer)
     this.conversation = null
@@ -288,8 +308,7 @@ class VoiceSession {
       this.show('speaking', text)
       await this.io.speak(text, signal, this.speaker, this.config, cues)
       if (signal.aborted) return
-      this.show('listening', '我在听，继续说吧…', undefined, afterSpeech)
-      this.timer = setTimeout(() => this.standby(), 15000)
+      this.listen('我在听，继续说吧…', afterSpeech)
     } catch {
       // A failed turn ends the conversation, not the user's wake-word opt-in.
       // Never retry a tool request or restart a microphone that was closed.

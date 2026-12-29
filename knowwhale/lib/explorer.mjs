@@ -4,6 +4,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { listDshModels, migrateModels, MODEL_FIELDS, parseModelKey, validSelection, withCatalogTimeout } from './distill-models.mjs'
 import recognition from '../desktop/recognition.cjs'
+import shortcut from '../desktop/voice-shortcut.cjs'
 import { discoverOutputs, outputModels, playOutput, prepareProvider, previewLine, selectedOutput, uploadVoice, validOutput } from './synthesis.mjs'
 import { AlignmentSetup } from './alignment-setup.mjs'
 import { normalizeHints, transcribeSpeech } from './recognition.mjs'
@@ -65,6 +66,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   speechOutput: '',
   voiceMemory: true,
   wakeWord: 'DeepSeek',
+  voiceShortcut: 'Fn',
   wakeAppleHints: Object.freeze([]),
   followupAppleHints: Object.freeze([]),
   wakeRecognizer: 'whisper',
@@ -155,6 +157,7 @@ function sanitizeSettings(input, base = DEFAULT_SETTINGS) {
     voiceMemory: typeof merged.voiceMemory === 'boolean' ? merged.voiceMemory : base.voiceMemory,
     speechOutput: validOutput(merged.speechOutput) ? merged.speechOutput : base.speechOutput,
     wakeWord: recognition.normalizeWakeWord(merged.wakeWord) || base.wakeWord,
+    voiceShortcut: shortcut.validShortcut(merged.voiceShortcut) ? merged.voiceShortcut : 'off',
     wakeAppleHints: normalizeHints(merged.wakeAppleHints) ?? base.wakeAppleHints,
     followupAppleHints: normalizeHints(merged.followupAppleHints) ?? base.followupAppleHints,
     wakeRecognizer: recognition.validEngine(merged.wakeRecognizer) ? merged.wakeRecognizer : base.wakeRecognizer,
@@ -739,6 +742,9 @@ export class ExplorerService {
     if (Object.hasOwn(patch, 'voiceMemory') && typeof patch.voiceMemory !== 'boolean') {
       throw badRequest('请开启或关闭语音自动召回。')
     }
+    if (Object.hasOwn(patch, 'voiceShortcut') && !shortcut.validShortcut(patch.voiceShortcut)) {
+      throw badRequest('请选择 Fn、功能键或有效的语音组合键。')
+    }
     if (Object.hasOwn(patch, 'wakeWord') && !recognition.normalizeWakeWord(patch.wakeWord)) {
       throw badRequest('请输入 1 到 24 个字的唤醒词，可用中英文、数字、空格和连字符。')
     }
@@ -802,6 +808,7 @@ export class ExplorerService {
     if (next.speechOutput !== this.state.settings.speechOutput) this.playing?.abort()
     this.state.settings = next
     this._log('settings', outputChanged ? '语音输出设置已更新。'
+      : Object.hasOwn(patch, 'voiceShortcut') ? '语音聊天快捷键已更新。'
       : Object.hasOwn(patch, 'voiceMemory') ? '语音自动召回设置已更新。'
       : recognizers.length || hints.length || Object.hasOwn(patch, 'wakeWord') ? '语音识别设置已更新。'
       : fields.length ? '模型分配已更新。' : '作息设置已更新。')

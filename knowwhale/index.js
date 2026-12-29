@@ -354,7 +354,7 @@ export function makeDesktopStateHandler(service, desktop) {
         return
       }
       const pet = await service.getPetSnapshot()
-      const { wakeWord, wakeAppleHints, followupAppleHints, speechOutput } = service.getSettings()
+      const { wakeWord, voiceShortcut, wakeAppleHints, followupAppleHints, speechOutput } = service.getSettings()
       const approval = service.voiceApproval
       sendJson(res, 200, {
         ok: true,
@@ -369,6 +369,7 @@ export function makeDesktopStateHandler(service, desktop) {
           voices: voices.map(({ id, label }) => ({ id, label })),
         })),
         wakeWord,
+        voiceShortcut,
         wakeAppleHints: pet.wakeRecognizer === 'apple' ? wakeAppleHints : undefined,
         followupAppleHints: pet.followupRecognizer === 'apple' ? followupAppleHints : undefined,
         wakeRecognizer: pet.wakeRecognizer,

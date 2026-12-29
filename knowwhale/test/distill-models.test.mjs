@@ -326,6 +326,11 @@ test('remote speech pins provider and stage, requires consent and never redirect
 test('wake word and Apple vocabulary persist without exposing private terms to chat tools or other engines', async t => {
   const { service, options } = await fixture(t)
   assert.equal(service.getSettings().wakeWord, 'DeepSeek')
+  assert.equal(service.getSettings().voiceShortcut, 'Fn')
+  for (const voiceShortcut of ['A', 'Shift+T', 'Command+', 'Fn+K', 'F20', 'Control+Control+X', null]) {
+    await assert.rejects(service.updateSettings({ voiceShortcut }))
+  }
+  await service.updateSettings({ voiceShortcut: 'Command+Shift+K' })
   for (const wakeWord of ['', '   ', '.*', 'a'.repeat(25), 'hi\nthere', 23]) {
     await assert.rejects(service.updateSettings({ wakeWord }))
   }
@@ -346,6 +351,7 @@ test('wake word and Apple vocabulary persist without exposing private terms to c
   const get = async () => (await fetch('http://127.0.0.1:' + server.address().port + '/?token=pet')).json()
   const first = await get()
   assert.equal(first.wakeWord, '知鲸')
+  assert.equal(first.voiceShortcut, 'Command+Shift+K')
   assert.deepEqual(first.wakeAppleHints, ['大肥鱼', 'DSH'])
   assert.equal(first.followupAppleHints, undefined)
   await service.updateSettings({ wakeRecognizer: 'whisper', followupRecognizer: 'apple' })
@@ -356,6 +362,8 @@ test('wake word and Apple vocabulary persist without exposing private terms to c
   t.after(() => restored.dispose())
   await restored.ready
   assert.equal(restored.getSettings().wakeWord, '知鲸')
+  assert.equal(restored.getSettings().voiceShortcut, 'Command+Shift+K')
+  assert.equal((await restored.updateSettings({ voiceShortcut: 'off' })).voiceShortcut, 'off')
   assert.deepEqual(restored.getSettings().wakeAppleHints, ['大肥鱼', 'DSH'])
   assert.deepEqual((await restored.updateSettings({ followupAppleHints: [] })).followupAppleHints, [])
 })

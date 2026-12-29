@@ -91,6 +91,23 @@ window.__ModuleLoader__.load({
       ['wakeWord', '唤醒词', 'Wake word'],
       ['wakeWordHelp', '保存后，下次说这个名字就能唤醒桌宠。', 'Save a name to use the next time you call your pet.'],
       ['wakeStep', '唤醒桌宠', 'Wake the pet'],
+      ['voiceShortcut', '语音聊天快捷键', 'Voice chat shortcut'],
+      ['shortcutHelp', '轻按后直接说话，无需唤醒词。临时收音会在本轮结束后关闭。', 'Tap to speak without the wake word. A temporary mic closes when the conversation ends.'],
+      ['shortcutFn', 'Fn（默认）', 'Fn (default)'],
+      ['shortcutReset', '恢复 Fn', 'Reset to Fn'],
+      ['shortcutChange', '自定义', 'Customize'],
+      ['shortcutDisable', '关闭', 'Disable'],
+      ['shortcutRecord', '请按组合键', 'Press a shortcut'],
+      ['shortcutKeys', '用 ⌘、⌃ 或 ⌥ 搭配字母、数字或空格，也可用 F1–F19。Esc 取消。', 'Use ⌘, ⌃ or ⌥ with a letter, number or Space, or use F1–F19. Esc cancels.'],
+      ['shortcut_ready', '已生效', 'Active'],
+      ['shortcut_off', '已关闭', 'Off'],
+      ['shortcut_wait', '正在应用…', 'Applying…'],
+      ['shortcut_desktop', '需开启 macOS 桌面浮窗', 'Requires the macOS desktop pet'],
+      ['shortcut_model', '请先选择语音对话模型', 'Select a voice chat model first'],
+      ['shortcut_speaker', '请选择可用的播报模型和音色', 'Select an available speech model and voice'],
+      ['shortcut_paused', '已暂停', 'Paused'],
+      ['shortcut_conflict', '快捷键被占用或不可用，请换一个', 'Shortcut unavailable or in use. Choose another.'],
+      ['shortcut_unavailable', 'Fn 启动失败，请检查 Xcode 命令行工具或改用组合键', 'Fn unavailable. Check Xcode Command Line Tools or choose a key combination.'],
       ['followStep', '连续追问', 'Ask a follow-up'],
       ['outputStep', '语音播报', 'Speak the reply'],
       ['alignmentStep', '中文口型同步', 'Chinese lip sync'],
@@ -695,6 +712,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-voice-config .dyx-hint { background: var(--surface); border: 1px solid var(--line); }
 .dyx-voice-config .dyx-hint small { color: var(--muted); }
 .dyx-voice-step .dyx-speech-edit .dyx-link { padding: 0 3px; min-height: 24px; font-size: 12px; }
+.dyx-shortcut kbd { padding: 5px 10px; background: var(--tint); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.dyx-shortcut .dyx-audio-mode { flex-basis: 100%; }
+.dyx-shortcut .dyx-audio-mode.is-off::before { background: var(--muted); }
 @container (max-width: 730px) {
   .dyx-voice-step { padding-left: 28px; }
   .dyx-voice-step .dyx-setting-row { gap: 7px; }
@@ -1625,6 +1645,50 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         onClick: preview }, t(playing ? 'outputPlaying' : 'outputPreview'));
     }
 
+    function ShortcutEditor({ t, settings, desktop, busy, execute }) {
+      const current = settings.voiceShortcut ?? 'Fn';
+      const [draft, setDraft] = useState(null);
+      const editing = draft !== null;
+      const status = current === 'off' ? 'off' : !desktop?.running ? 'desktop'
+        : settings.voiceModel === 'off' ? 'model' : desktop.shortcut?.key === current ? desktop.shortcut.status : 'wait';
+      const label = value => value.replace('Command+', '⌘ ').replace('Control+', '⌃ ')
+        .replace('Alt+', '⌥ ').replace('Shift+', '⇧ ');
+      const save = async value => {
+        if (await execute('updateSettings', { settings: { voiceShortcut: value } }, () => t('toastSaved'))) setDraft(null);
+      };
+      const record = e => {
+        if (e.key === 'Tab') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === 'Escape') return setDraft(null);
+        if (e.repeat || ['Meta', 'Control', 'Alt', 'Shift'].includes(e.key)) return;
+        const key = e.code.replace(/^(Key|Digit)/, '');
+        const fnKey = /^F([1-9]|1[0-9])$/.test(key);
+        const modified = e.metaKey || e.ctrlKey || e.altKey;
+        if ((!fnKey && !/^(?:[A-Z0-9]|Space)$/.test(key)) || (!modified && (!fnKey || e.shiftKey))) return setDraft('');
+        setDraft([e.metaKey && 'Command', e.ctrlKey && 'Control', e.altKey && 'Alt',
+          e.shiftKey && 'Shift', key].filter(Boolean).join('+'));
+      };
+      const button = (name, onClick, primary = false, disabled = false) => h('button', {
+        type: 'button', className: primary ? 'dyx-btn is-small' : 'dyx-link', disabled: busy || disabled, onClick,
+      }, t(name));
+      return h('div', { className: 'dyx-setting-row dyx-role dyx-shortcut' },
+        h('span', { className: 'dyx-setting-copy' }, t('voiceShortcut'),
+          h('span', { className: 'dyx-toggle-hint', style: { display: 'block' } }, t(editing ? 'shortcutKeys' : 'shortcutHelp'))),
+        editing ? h('div', { className: 'dyx-speech-edit' },
+          h('input', { className: 'dyx-input', autoFocus: true, readOnly: true, disabled: busy,
+            'aria-label': t('shortcutRecord'), placeholder: t('shortcutRecord'), value: label(draft), onKeyDown: record }),
+          button('saveWakeWord', () => save(draft), true, !draft || draft === current),
+          button('cancel', () => setDraft(null)))
+        : h('div', { className: 'dyx-speech-edit' },
+          current === 'off' ? null : h('kbd', null, current === 'Fn' ? t('shortcutFn') : label(current)),
+          button('shortcutChange', () => setDraft(''), true),
+          current === 'Fn' ? null : button('shortcutReset', () => save('Fn')),
+          current === 'off' ? null : button('shortcutDisable', () => save('off')),
+          h('span', { role: 'status', className: cx('dyx-audio-mode', status === 'ready' ? ''
+            : ['conflict', 'unavailable'].includes(status) ? 'is-remote' : 'is-off') }, t('shortcut_' + status))));
+    }
+
     function SpeechEditor({ field, t, settings, busy, execute }) {
       const [draft, setDraft] = useState(null);
       const wake = field === 'wakeWord';
@@ -2285,6 +2349,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
           settings.voiceModel === 'off' ? h('p', { className: 'dyx-actions-note' }, t('speechOffHint')) : null,
           h('ol', { className: 'dyx-voice-steps' },
             step(1, 'wakeStep', t('wakeExample', { word: settings.wakeWord || 'DeepSeek' }),
+              h(ShortcutEditor, { t, settings, desktop, busy, execute }),
               editor('wakeWord'), recognizerRow('wakeRecognizer', 'wakeHint'),
               settings.wakeRecognizer === 'apple' ? editor('wakeAppleHints') : null, setupAtWake ? setup : null),
             step(2, 'followStep', t('followExample'),

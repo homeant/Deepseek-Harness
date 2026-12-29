@@ -8,8 +8,10 @@ class PetMicrophone extends AudioWorkletProcessor {
     this.levels.fill(0.002)
     this.cursor = 0
     this.port.onmessage = ({ data }) => {
-      this.appleWake = data === 'apple-wake'
-      this.paused = !this.appleWake && data !== 'listen'
+      const mode = data.mode ?? data
+      if (data.phase) this.port.postMessage({ phase: data.phase })
+      this.appleWake = mode === 'apple-wake'
+      this.paused = !this.appleWake && mode !== 'listen'
       this.used = this.voiced = this.silence = this.burst = 0
       this.peak = 0
       this.started = false

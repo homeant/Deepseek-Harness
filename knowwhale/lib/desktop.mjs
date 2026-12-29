@@ -3,6 +3,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { legacyDesktop, migrateDirectory } from './migration.mjs'
 import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
 import { randomBytes } from 'node:crypto'
 
 function expandHome(input) {
@@ -100,6 +101,7 @@ export class DesktopPetManager {
     return {
       enabled: Boolean(this.enabled),
       running: Boolean(this.running && this.child),
+      ...(this.child && this.shortcut ? { shortcut: this.shortcut } : {}),
       supported,
       error: this.error || (this.enabled && !supported ? MISSING_RUNTIME : ''),
     }
@@ -176,12 +178,18 @@ export class DesktopPetManager {
       return
     }
     this.child = child
+    this.shortcut = null
     this.running = true
     this.startedAt = Date.now()
     const capture = (chunk) => {
       this.tail = `${this.tail}${String(chunk)}`.slice(-1800)
     }
     child.stdout?.on('data', capture)
+    if (child.stdout) createInterface({ input: child.stdout }).on('line', line => {
+      if (this.child !== child) return
+      const match = /^kw-shortcut ([A-Za-z0-9+]{1,48}) (ready|off|conflict|unavailable|speaker|model|paused)$/.exec(line)
+      if (match) this.shortcut = { key: match[1], status: match[2] }
+    })
     child.stderr?.on('data', capture)
     child.on('error', (error) => {
       if (this.child !== child) return
