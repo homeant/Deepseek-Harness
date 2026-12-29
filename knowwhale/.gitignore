@@ -2,3 +2,6 @@ node_modules
 .DS_Store
 *.tgz
 test/tmp
+
+# Local Cubism Web SDK
+desktop/vendor/live2dcubismcore.min.js

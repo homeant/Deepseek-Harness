@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import play from '../desktop/play.js'
+import scenes from '../desktop/props.js'
 import { parsePlan, planStory } from '../desktop/planner.mjs'
 
 const { ACTS, composeMotion, createPlayDirector, validMotion } = play
@@ -46,6 +47,46 @@ test('idle polling keeps the current act and plays every act before repeating', 
     assert.equal(next().action, 'rest')
   }
   assert.deepEqual(actions, new Set(Object.keys(ACTS)))
+})
+
+test('prop acts accept story cues and return to the original position after each scene', () => {
+  const names = ['surf', 'climb', 'code']
+  const steps = names.map(action => ({ action, line: ACTS[action].label }))
+  assert.deepEqual(parsePlan(JSON.stringify({ steps })), steps)
+  for (const name of names) {
+    assert.ok(ACTS[name].props)
+    const cues = composeMotion(name, () => .99)
+    const sample = t => scenes.pose(name, t, cues, play.ACT_SECONDS)
+    assert.deepEqual(sample(0), { x: 115, y: 268, angle: 0, scale: 1, fade: 0 })
+    assert.deepEqual(sample(play.ACT_SECONDS), sample(0))
+    for (let i = 0; i <= play.ACT_SECONDS * 30; i++) {
+      const { x, y, scale, angle } = sample(i / 30)
+      assert.ok(x >= 50 && x <= 170 && y >= 160 && y <= 268)
+      assert.ok(scale > .6 && scale <= 1 && Math.abs(angle) < 30)
+    }
+  }
+})
+
+test('idle shuffling includes props and learned clips without input or a story model', () => {
+  const { director, next, timers } = fixture(() => assert.fail('no model expected'))
+  const learned = { id: 'wave', name: '挥手' }
+  const idle = { state: 'idle', motionClips: [learned], speech: 'silent' }
+  director.update(idle)
+  const actions = new Set()
+  for (let i = 0; i < Object.keys(ACTS).length + 1; i++) {
+    const frame = next()
+    actions.add(frame.action)
+    assert.equal(frame.line, '')
+    if (frame.action === 'learned') assert.equal(frame.learned, learned)
+    assert.equal(next().action, 'rest')
+  }
+  for (const name of ['surf', 'climb', 'code', 'learned']) assert.ok(actions.has(name))
+  director.update({ ...idle, desktopActivity: 'quiet' })
+  assert.equal(timers.size, 0)
+  director.update({ ...idle, desktopActivity: 'relaxed' })
+  assert.equal(next().state, 'idle')
+  director.update({ state: 'voice' })
+  assert.equal(timers.size, 0)
 })
 
 test('every act can vary its choreography within the window and the clip duration', () => {
@@ -207,7 +248,9 @@ test('new drawings debut after the current act, join the shuffle and yield to ta
   assert.equal(next().action, 'rest')
   assert.equal(next().learned, learned)
   assert.equal(next().action, 'rest')
-  for (let i = 0; i < 20 && frames.filter(frame => frame.learned).length < 2; i++) {
+  // Finish the previous shuffle, then draw through a full deck including the new clip.
+  const maxDraws = 2 * Object.keys(ACTS).length + 1
+  for (let i = 0; i < maxDraws && frames.filter(frame => frame.learned).length < 2; i++) {
     next()
     next()
   }
@@ -231,4 +274,48 @@ test('removing a learned act stops playback on the next poll and drops queued de
     assert.equal(next().learned, undefined)
     assert.equal(next().action, 'rest')
   }
+})
+
+test('manual reactions play once in quiet mode and yield to speech, tasks and reduced motion', () => {
+  const { director, frames, timers, next } = fixture()
+  director.update({ state: 'idle', desktopActivity: 'quiet' })
+  director.react('surprise')
+  assert.equal(frames.at(-1).reaction, 'surprise')
+  director.react('exercise')
+  assert.equal(frames.at(-1).reaction, 'exercise')
+  assert.equal(next().action, 'rest')
+  assert.equal(timers.size, 0)
+  director.react('laugh')
+  director.update({ state: 'voice' })
+  assert.equal(timers.size, 0)
+  for (const state of ['voice','exploring','idle']) {
+    director.update({ state, reduced: state === 'idle' })
+    const before = frames.length
+    director.react('cry')
+    assert.equal(frames.length, before)
+  }
+  director.update({ state: 'idle', desktopActivity: 'quiet' })
+  director.react('__proto__')
+  assert.equal(timers.size, 0)
+})
+
+test('daily menu resolves only current learned IDs and plays one cycle before rest', () => {
+  const { director, frames, timers, next } = fixture()
+  const item = { id: 'saved-1', name: '举起星星灯欢呼', url: 'file:///fixture.webm' }
+  const update = clips => director.update({state:'idle',desktopActivity:'quiet',motionClips:clips})
+  update([])
+  director.react(item.id)
+  assert.equal(frames.at(-1).action,'rest')
+  update([item])
+  director.react(item.url)
+  assert.equal(frames.at(-1).action,'rest')
+  director.react(item.id)
+  assert.equal(frames.at(-1).learned, item)
+  assert.deepEqual([...timers.values()],[2500])
+  assert.equal(next().action,'rest')
+  director.react(item.id)
+  update([])
+  assert.equal(frames.at(-1).action,'rest')
+  director.react(item.id)
+  assert.equal(timers.size,0)
 })

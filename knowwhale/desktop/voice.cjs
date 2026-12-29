@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto')
 const { normalizeWakeWord, recognize, wav, whisperPaths, transcribe, engineName } = require('./recognition.cjs')
+const { REACTIONS } = require('./reactions.js')
 const { setTimeout: delay } = require('node:timers/promises')
 
 function interpret(text, awake, wakeWord = 'DeepSeek') {
@@ -35,9 +36,33 @@ function approvalAnswer(text) {
 
 const manualLine = '请到 DSH 的「知鲸语音」会话确认工具请求'
 
-async function speak(line, signal, speaker, config) {
+async function readSpeechResponse(response, onLevel) {
+  let pending = ''
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    const lines = (pending + chunk).split('\n')
+    pending = lines.pop()
+    for (const line of lines) {
+      const event = JSON.parse(line)
+      if (event.ok === true) return event.result
+      if (!Number.isFinite(event.level) || event.level < 0 || event.level > 1) throw new Error('Speech failed')
+      const { open, form } = event.mouth || {}
+      if (Number.isFinite(open) && open >= 0 && open <= 1 && Number.isFinite(form) && Math.abs(form) <= 1) {
+        const cue = event.mouth.cue
+        const motion = { energy: event.level }
+        if (cue && typeof cue.name === 'string' && Object.hasOwn(REACTIONS, cue.name)
+            && Number.isSafeInteger(cue.id) && cue.id >= 0) {
+          motion.cue = { id: cue.id, name: cue.name }
+        }
+        onLevel(open, form, motion)
+      } else onLevel(event.level)
+    }
+  }
+  throw new Error('Incomplete speech response')
+}
+
+async function speak(line, signal, speaker, config, cues) {
   if (!/^(?:local|provider|dsh):/.test(speaker)) throw new Error('Invalid speech output')
-  await config.request('synthesize', speaker, { text: line }, signal)
+  await config.request('synthesize', speaker, cues ? { text: line, cues } : { text: line }, signal)
   await delay(350, undefined, { signal })
 }
 
@@ -52,11 +77,11 @@ class VoiceSession {
     this.phase = 'starting'
   }
 
-  show(phase, line = '', feedback) {
+  show(phase, line = '', feedback, afterSpeech) {
     if (this.controller.signal.aborted) return
     this.hearing = false
     this.phase = phase
-    this.notify({ phase, line, feedback })
+    this.notify({ phase, line, feedback, afterSpeech })
   }
 
   standby(line = '', feedback) {
@@ -258,10 +283,12 @@ class VoiceSession {
       failure = this.speaker?.startsWith('dsh:') ? '播报失败，请检查 DSH 语音朗读和 ffplay'
         : this.speaker?.startsWith('provider:') ? '播报失败，请检查供应商、模型和音色 ID'
         : '播报失败，请检查本机语音服务地址和 ffplay'
-      this.show('speaking', reply)
-      await this.io.speak(reply, signal, this.speaker, this.config)
+      const { text, cues, afterSpeech } = typeof reply === 'string' ? { text: reply } : reply
+      if (typeof text !== 'string' || !text.trim()) throw new Error('Empty voice reply')
+      this.show('speaking', text)
+      await this.io.speak(text, signal, this.speaker, this.config, cues)
       if (signal.aborted) return
-      this.show('listening', '我在听，继续说吧…')
+      this.show('listening', '我在听，继续说吧…', undefined, afterSpeech)
       this.timer = setTimeout(() => this.standby(), 15000)
     } catch {
       // A failed turn ends the conversation, not the user's wake-word opt-in.
@@ -271,4 +298,4 @@ class VoiceSession {
   }
 }
 
-module.exports = { VoiceSession, whisperPaths, transcribe, interpret, approvalAnswer, chat, wav, speak }
+module.exports = { VoiceSession, whisperPaths, transcribe, interpret, approvalAnswer, chat, wav, speak, readSpeechResponse }

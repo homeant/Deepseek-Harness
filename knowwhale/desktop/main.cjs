@@ -5,7 +5,8 @@ const { sanitizeRegions, anyRegionContains } = require('./geometry.cjs')
 const { engineName, isRemote, whisperPaths } = require('./recognition.cjs')
 const { outputSelection, outputMenu } = require('./output-menu.cjs')
 const { CreationDirector } = require('./creation.cjs')
-const { VoiceSession } = require('./voice.cjs')
+const { VoiceSession, readSpeechResponse } = require('./voice.cjs')
+const { REACTIONS } = require('./reactions.js')
 
 const stateUrl = process.env.KNOWWHALE_DESKTOP_STATE_URL || ''
 const parentPid = Number(process.env.KNOWWHALE_DESKTOP_PARENT_PID || 0)
@@ -41,7 +42,7 @@ let voiceConfig = null
 let voiceId = 0
 let output = outputSelection()
 let preview
-let learnedCount = null
+let learnedClips = null
 const creation = new CreationDirector(requestTurn)
 const pauseOffersFile = path.join(app.getPath('userData'), 'pause-motion-offers')
 creation.automatic = !fs.existsSync(pauseOffersFile)
@@ -97,7 +98,8 @@ async function previewSpeaker() {
   preview = new AbortController()
   const signal = session ? AbortSignal.any([session.controller.signal, preview.signal]) : preview.signal
   const line = '我在，你说。今天想和我聊点什么呀？'
-  session?.show('speaking', line)
+  if (session) session.show('speaking', line)
+  else win?.webContents.send('pet-voice', { id: voiceId, phase: 'speaking', line })
   try {
     await requestTurn('preview', speaker.id, {}, signal)
   } catch {
@@ -105,18 +107,30 @@ async function previewSpeaker() {
   } finally {
     preview = null
     if (session && voice === session) session.standby()
+    if (!session && !voice) win?.webContents.send('pet-voice', { id: voiceId, phase: 'off' })
   }
 }
 
 // The host resolves the saved role and builds the prompt. Neither provider
 // credentials nor a caller-selected URL are exposed to the pet.
 async function requestTurn(purpose, expectedModel, payload, signal) {
+  const speech = purpose === 'synthesize' || purpose === 'preview'
   const response = await fetch(stateUrl, {
     method: 'POST', redirect: 'error', signal,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Accept: speech ? 'application/x-ndjson' : 'application/json' },
     body: JSON.stringify({ purpose, expectedModel, ...payload }),
   })
   if (!response.ok) throw new Error('DSH model request failed')
+  if (speech && response.headers.get('content-type')?.startsWith('application/x-ndjson')) {
+    const send = (level, form, motion) => {
+      if (!signal.aborted && win && !win.isDestroyed()) win.webContents.send('pet-speech-level', level, form, motion)
+    }
+    try {
+      return await readSpeechResponse(response, send)
+    } finally {
+      send(null)
+    }
+  }
   const data = await response.json()
   if (!data.ok) throw new Error('DSH model unavailable')
   return data.result
@@ -148,12 +162,12 @@ function startVoice() {
   if (voice || !voiceConfig || !speaker || !win || win.isDestroyed()) return
   preview?.abort()
   const id = ++voiceId
-  const notify = ({ phase, line, feedback }) => {
+  const notify = ({ phase, line, feedback, afterSpeech }) => {
     if (id !== voiceId) return
     if (phase === 'off') voice = null
     if (line && phase !== 'off') storyRequest?.abort()
     const appleWake = phase === 'standby' && voiceConfig?.wakeRecognizer === 'apple'
-    if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line, appleWake, feedback })
+    if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line, appleWake, feedback, afterSpeech })
   }
   try {
     if ([voiceConfig.wakeRecognizer, voiceConfig.followupRecognizer].includes('whisper')) whisperPaths()
@@ -169,6 +183,14 @@ function startVoice() {
 
 function voiceMenu() {
   const { speaker } = output
+  const play = key => () => win?.webContents.send('pet-reaction', key)
+  const daily = Object.entries(REACTIONS).map(([key, action]) => ({ label: action.label, click: play(key) }))
+  if (learnedClips?.length) {
+    const learned = learnedClips.slice().reverse().map(({ id, name }) => ({ label: name, click: play(id) }))
+    daily.push({ type: 'separator' })
+    if (learned.length <= 6) daily.push(...learned)
+    else daily.push({ label: '已学动作', submenu: learned })
+  }
   const model = voiceConfig?.key === 'default' ? 'DSH 默认模型' : voiceConfig?.key.replace(/^dsh:/, '')
   const notice = isRemote(voiceConfig?.wakeRecognizer) ? '远程唤醒会上传待机时检测到的每段语音'
     : isRemote(voiceConfig?.followupRecognizer) ? '本机唤醒，追问录音发送到远程识别服务' : '本机识别，文字存入 DSH 语音会话'
@@ -178,7 +200,8 @@ function voiceMenu() {
       : { label: '开启语音唤醒「' + (voiceConfig?.wakeWord || 'DeepSeek') + '」', enabled: !!voiceConfig && !!speaker, click: startVoice },
     { label: notice, enabled: false },
     { type: 'separator' },
-    { label: learnedCount === null ? '动作库未连接，请检查或重启 DSH' : '已学动作 · ' + learnedCount + ' 个', enabled: false },
+    { label: '日常动作', enabled: !preview && (!voice || voice.phase === 'standby'), submenu: daily },
+    { label: learnedClips === null ? '动作库未连接，请检查或重启 DSH' : '已学动作 · ' + learnedClips.length + ' 个', enabled: false },
     { label: '空闲时语音提议新动作', type: 'checkbox', checked: creation.automatic,
       click: item => setMotionOffers(item.checked) },
     { label: creation.busy ? '正在创作新动作…' : '现在提议一个新动作…',
@@ -402,8 +425,8 @@ async function pollState() {
     if (win && !win.isDestroyed()) {
       storyEnabled = Boolean(configureStory(data))
       configureVoice(data)
-      learnedCount = Array.isArray(data.motionClips) ? data.motionClips.length : null
-      void creation.poll(data, voice, dragActive || !!preview || learnedCount === null)
+      learnedClips = Array.isArray(data.motionClips) ? data.motionClips : null
+      void creation.poll(data, voice, dragActive || !!preview || learnedClips === null)
       win.webContents.send('pet-state', {
         offline: false,
         wakeWord: data.wakeWord,
@@ -422,7 +445,7 @@ async function pollState() {
     offlineCount += 1
     if (offlineCount >= 2 && win && !win.isDestroyed()) {
       storyEnabled = false
-      learnedCount = null
+      learnedClips = null
       configureStory(null)
       // Temporary polling failures are not an instruction to disable wake.
       win.webContents.send('pet-state', { offline: true, state: 'idle' })

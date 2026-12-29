@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { listDshModels, migrateModels, MODEL_FIELDS, parseModelKey, validSelection, withCatalogTimeout } from './distill-models.mjs'
 import recognition from '../desktop/recognition.cjs'
 import { discoverOutputs, outputModels, playOutput, prepareProvider, previewLine, selectedOutput, uploadVoice, validOutput } from './synthesis.mjs'
+import { AlignmentSetup } from './alignment-setup.mjs'
 import { normalizeHints, transcribeSpeech } from './recognition.mjs'
 import { legacyExplorer, migrateDirectory, migrateReference, migrateState } from './migration.mjs'
 import { voiceMemories } from './voice-memory.mjs'
@@ -356,12 +357,14 @@ export class ExplorerService {
     if (config.maxFilesPerExplore !== undefined) configDefaults.maxFilesPerExplore = config.maxFilesPerExplore
     this.configDefaults = configDefaults
     this.studio = new MotionStudio(this.dataDir, this.clock)
+    this.alignment = new AlignmentSetup(this.dataDir)
     this.ready = this._init()
   }
 
   async _init() {
     const moved = this.previousDir && await migrateDirectory(this.previousDir, this.dataDir, true)
     await fsp.mkdir(this.dataDir, { recursive: true, mode: 0o700 })
+    await this.alignment.load()
     await fsp.mkdir(path.join(this.dataDir, 'skills'), { recursive: true, mode: 0o700 })
     await this.studio.load().catch(() => {
       this.studio.disabled = true
@@ -558,7 +561,7 @@ export class ExplorerService {
     return {}
   }
 
-  async speakOutput(id, text, signal) {
+  async speakOutput(id, text, signal, onLevel, cues) {
     await this.ready
     const model = selectedOutput(this.outputModels(), id)
     if (id !== this.state.settings.speechOutput || !model?.voices.length) {
@@ -570,7 +573,8 @@ export class ExplorerService {
     try {
       const deadline = combineSignals(signal, this.lifetime.signal, controller.signal, AbortSignal.timeout(90000))
       const key = id.startsWith('provider:') ? await this.services.ttsProviders.resolve(model) : undefined
-      await playOutput(this.services.synthesisRegistry?.(), id, text, deadline, model, undefined, key)
+      await playOutput(this.services.synthesisRegistry?.(), id, text, deadline, model, undefined, key, onLevel,
+        onLevel ? this.alignment.warm() : undefined, cues)
     } catch {
       if (id.startsWith('provider:')) throw badRequest('供应商播报失败，请检查服务地址、凭据、模型和音色 ID。')
       throw badRequest(id.startsWith('local:') ? '请检查本机语音服务地址、模型和 ffplay。' : '请检查 DSH 朗读插件、账号和 ffplay。')
@@ -597,7 +601,7 @@ export class ExplorerService {
     await this._writeMemoryBook()
   }
 
-  async desktopTurn(input, signal) {
+  async desktopTurn(input, signal, onLevel) {
     await this.ready
     const settings = this.state.settings
     const { purpose, expectedModel } = input
@@ -644,11 +648,11 @@ export class ExplorerService {
     if (purpose === 'synthesize') {
       if (!parseModelKey(settings.voiceModel) || typeof input.text !== 'string' || !input.text.trim()
           || Array.from(input.text).length > 160) throw badRequest('无效的播报请求。')
-      await this.speakOutput(expectedModel, input.text, signal)
+      await this.speakOutput(expectedModel, input.text, signal, onLevel, input.cues)
       return true
     }
     if (purpose === 'preview') {
-      await this.speakOutput(expectedModel, previewLine, signal)
+      await this.speakOutput(expectedModel, previewLine, signal, onLevel)
       return true
     }
     if (!voice && !solo && purpose !== 'story') throw badRequest('未知桌宠用途。')
@@ -684,6 +688,7 @@ export class ExplorerService {
         : plan.weather || plan.save ? [] : voiceMemories(question, this.state.memories)
       const reply = await this.services.voiceTurn({
         question, conversation, selection, personality: settings.personality, memories,
+        learned: this.studio.disabled ? [] : this.studio.items.map(({ id, name }) => ({ id, name })),
         weather: plan.weather, needsCity: plan.needsCity, city: plan.city, savedCity: Boolean(plan.save),
         directory: this.dataDir, signal: requestSignal,
         onUsage: samples => this._recordUsage('voice', samples),
@@ -692,7 +697,7 @@ export class ExplorerService {
           this.voiceApproval = request
         },
       })
-      if (plan.needsCity && asksForCity(reply) && !requestSignal.aborted && this.state.settings.voiceMemory) {
+      if (plan.needsCity && asksForCity(reply.text ?? reply) && !requestSignal.aborted && this.state.settings.voiceMemory) {
         this.pendingWeather = { conversation, expires: this.clock() + 90000 }
         return cityPrompt
       }
@@ -1971,6 +1976,7 @@ export class ExplorerService {
     this.disposed = true
     this.stopScheduler()
     this.lifetime.abort()
+    await this.alignment.dispose()
     try {
       await this.ready
       await this.save()

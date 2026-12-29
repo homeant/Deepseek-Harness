@@ -1,0 +1,159 @@
+{
+  "Version": 3,
+  "Parameters": [
+    {
+      "Id": "ParamAngleX",
+      "GroupId": "GroupHead",
+      "Name": "Angle X"
+    },
+    {
+      "Id": "ParamAngleY",
+      "GroupId": "GroupHead",
+      "Name": "Angle Y"
+    },
+    {
+      "Id": "ParamAngleZ",
+      "GroupId": "GroupHead",
+      "Name": "Angle Z"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "GroupId": "GroupFace",
+      "Name": "Eye Open L"
+    },
+    {
+      "Id": "ParamBrowLY",
+      "GroupId": "GroupFace",
+      "Name": "Brow L"
+    },
+    {
+      "Id": "ParamTearL",
+      "GroupId": "GroupBody",
+      "Name": "TearL"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "GroupId": "GroupFace",
+      "Name": "Eye Open R"
+    },
+    {
+      "Id": "ParamBrowRY",
+      "GroupId": "GroupFace",
+      "Name": "Brow R"
+    },
+    {
+      "Id": "ParamTearR",
+      "GroupId": "GroupBody",
+      "Name": "TearR"
+    },
+    {
+      "Id": "ParamEyeBallX",
+      "GroupId": "GroupFace",
+      "Name": "Eyeball X"
+    },
+    {
+      "Id": "ParamEyeBallY",
+      "GroupId": "GroupFace",
+      "Name": "Eyeball Y"
+    },
+    {
+      "Id": "ParamMouthForm",
+      "GroupId": "GroupFace",
+      "Name": "Mouth Form"
+    },
+    {
+      "Id": "ParamHairSwing",
+      "GroupId": "GroupBody",
+      "Name": "HairSwing"
+    },
+    {
+      "Id": "ParamFrontHair",
+      "GroupId": "GroupBody",
+      "Name": "FrontHair"
+    },
+    {
+      "Id": "ParamBodyAngleZ",
+      "GroupId": "GroupBody",
+      "Name": "Body Angle Z"
+    },
+    {
+      "Id": "ParamArmL",
+      "GroupId": "GroupBody",
+      "Name": "ArmL"
+    },
+    {
+      "Id": "ParamArmR",
+      "GroupId": "GroupBody",
+      "Name": "ArmR"
+    },
+    {
+      "Id": "ParamBodyAngleY",
+      "GroupId": "GroupBody",
+      "Name": "BodyAngleY"
+    },
+    {
+      "Id": "ParamBreath",
+      "GroupId": "GroupBody",
+      "Name": "Breath"
+    },
+    {
+      "Id": "ParamEyeSmile",
+      "GroupId": "GroupFace",
+      "Name": "Eye Smile"
+    },
+    {
+      "Id": "ParamBlush",
+      "GroupId": "GroupBody",
+      "Name": "Blush"
+    },
+    {
+      "Id": "ParamStep",
+      "GroupId": "GroupBody",
+      "Name": "Step"
+    },
+    {
+      "Id": "ParamMouthOpenY",
+      "GroupId": "GroupFace",
+      "Name": "Mouth Open"
+    }
+  ],
+  "ParameterGroups": [
+    {
+      "Id": "GroupHead",
+      "GroupId": "",
+      "Name": "Head"
+    },
+    {
+      "Id": "GroupFace",
+      "GroupId": "",
+      "Name": "Face"
+    },
+    {
+      "Id": "GroupBody",
+      "GroupId": "",
+      "Name": "Body"
+    }
+  ],
+  "Parts": [
+    {
+      "Id": "PartBody",
+      "Name": "PartBody"
+    },
+    {
+      "Id": "PartHead",
+      "Name": "PartHead"
+    },
+    {
+      "Id": "PartEyeL",
+      "Name": "PartEyeL"
+    },
+    {
+      "Id": "PartEyeR",
+      "Name": "PartEyeR"
+    },
+    {
+      "Id": "PartMouth",
+      "Name": "PartMouth"
+    }
+  ]
+}

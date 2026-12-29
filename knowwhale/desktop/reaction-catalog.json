@@ -1,0 +1,16 @@
+{
+  "surprise": {"label":"惊讶","seconds":2.1,"fallback":"oops"},
+  "cry": {"label":"哭泣","seconds":3.6,"fallback":"oops"},
+  "laugh": {"label":"大笑","seconds":2.8,"fallback":"celebrating"},
+  "exercise": {"label":"运动","seconds":4.6,"fallback":"exploring"},
+  "wave": {"label":"挥手","seconds":2.4,"fallback":"idle"},
+  "nod": {"label":"点头","seconds":1.7,"fallback":"idle"},
+  "shake": {"label":"摇头","seconds":1.58,"fallback":"idle"},
+  "curious": {"label":"歪头好奇","seconds":2.5,"fallback":"thinking"},
+  "wink": {"label":"眨单眼","seconds":1.8,"fallback":"idle"},
+  "shy": {"label":"害羞","seconds":3,"fallback":"idle"},
+  "bow": {"label":"鞠躬","seconds":3.15,"fallback":"idle"},
+  "cheer": {"label":"加油","seconds":3,"fallback":"celebrating"},
+  "comfort": {"label":"张臂安慰","seconds":3.4,"fallback":"idle"},
+  "sleepy": {"label":"打哈欠","seconds":3.2,"fallback":"idle"}
+}

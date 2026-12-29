@@ -234,21 +234,24 @@ test('changing the speaker takes effect on the next response without clearing th
   session.stop()
 })
 
-test('a tool approval keeps the thinking badge and animation with an actionable bubble', async () => {
-  let onVoice
+test('voice animates only the speaking face and restores thinking or listening after playback', async () => {
+  let onVoice, onLevel
   const element = () => ({
+    style: { setProperty() {} },
     dataset: {}, classList: { toggle() {}, add() {}, remove() {} },
     addEventListener() {}, setAttribute() {}, replaceChildren() {},
   })
-  const videos = [0, 1].map(() => ({ ...element(), pause() {}, async play() {} }))
-  const nodes = { pet: element(), mic: element(), bubble: element(), effects: element(),
-    fallback: element(), stage: { querySelectorAll: () => videos } }
+  const videos = [0, 1].map(() => ({ ...element(), pause() {}, async play() {},
+    requestVideoFrameCallback(fn) { this.frame = fn; return 1 },
+    cancelVideoFrameCallback() { this.frame = null } }))
+  const nodes = { pet: element(), mic: element(), bubble: element(), effects: element(), jaw: element(),
+    lips: element(), fallback: element(), stage: { ...element(), querySelectorAll: () => videos } }
   vm.runInNewContext(readFileSync(new URL('../desktop/renderer.js', import.meta.url), 'utf8'), {
-    ...play, clearTimeout, clearInterval, requestAnimationFrame: () => 1,
+    ...play, setTimeout, clearTimeout, clearInterval, requestAnimationFrame: () => 1,
     ResizeObserver: class { observe() {} },
     document: { getElementById: id => nodes[id] },
     window: { addEventListener() {}, matchMedia: element, dyxDesktop: {
-      voiceSupported: true, onVoice(fn) { onVoice = fn }, onState() {},
+      voiceSupported: true, onVoice(fn) { onVoice = fn }, onSpeechLevel(fn) { onLevel = fn }, onState() {},
     } },
   })
   const session = new VoiceSession({}, onVoice)
@@ -260,12 +263,35 @@ test('a tool approval keeps the thinking badge and animation with an actionable 
   assert.equal(nodes.mic.textContent, '正在思考中')
   assert.match(nodes.bubble.textContent, /DSH.*确认/)
   assert.equal(videos[1].src, undefined)
+  onLevel(.7)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(videos[1].dataset.clip, 'speaking')
+  onLevel(null)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(videos[0].dataset.clip, 'thinking')
   session.approval(false)
   assert.equal(nodes.mic.textContent, '正在思考中')
   assert.doesNotMatch(nodes.bubble.textContent, /确认/)
   session.show('speaking', '收到')
   assert.equal(nodes.mic.textContent, '说话中')
-  assert.match(videos[1].src, /celebrate\.webm$/)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.match(videos[1].src, /idle\.webm$/)
+  assert.equal(videos[1].dataset.clip, 'speaking')
+  const closed = nodes.jaw.style.transform
+  onLevel(.95)
+  assert.notEqual(nodes.jaw.style.transform, closed)
+  onLevel(0)
+  assert.equal(nodes.jaw.style.transform, closed)
+  videos[1].frame(0, { mediaTime: 2.7 })
+  assert.equal(videos[1].currentTime, 0)
+  onLevel(.75)
+  session.show('listening', '我在听')
+  onLevel(.95)
+  assert.equal(nodes.jaw.style.transform, closed)
+  assert.equal(videos[0].dataset.clip, 'idle')
+  assert.equal(nodes.mic.textContent, '正在听')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(videos[1].frame, null)
 })
 
 test('wake and follow-up recognizers change on the next utterance without closing the session', async () => {
@@ -527,4 +553,46 @@ test('a late spoken yes after withdrawal or shutdown cannot authorize another re
   await Promise.all([first, second])
   assert.deepEqual(decisions, [])
   assert.equal(session.phase, 'off')
+})
+
+test('model gesture instructions stay separate from bubble and speech and expire with the reply', async () => {
+  const cues = [{name:'comfort',at:0}]
+  const replies = [{text:'我陪着你。',cues}, '接着说吧。']
+  const plans = []
+  const {session,events} = fixture(['DeepSeek 今天真累','谢谢'],{
+    chat:async()=>replies.shift(),
+    speak:async(text,signal,speaker,config,gestures)=>plans.push({text,gestures}),
+  })
+  try {
+    await session.receive(samples)
+    await session.receive(samples)
+    assert.deepEqual(plans,[{text:'我陪着你。',gestures:cues},{text:'接着说吧。',gestures:undefined}])
+    assert.deepEqual(events.filter(e=>e.phase==='speaking').map(e=>e.line),['我陪着你。','接着说吧。'])
+  } finally { session.stop() }
+})
+
+test('learned motion waits for successful playback and is never sent to the synthesizer', async () => {
+  const done = Promise.withResolvers()
+  const {session,events}=fixture(['DeepSeek 表演一下','再来一次'],{
+    chat:async()=>({text:'请看。',cues:[],afterSpeech:'clip-id'}),
+    speak:async(text,signal,speaker,config,cues)=>{
+      assert.equal(text,'请看。')
+      assert.deepEqual(cues,[])
+      await done.promise
+    },
+  })
+  try {
+    const turn=session.receive(samples)
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(events.at(-1).phase,'speaking')
+    assert.equal(events.at(-1).afterSpeech,undefined)
+    done.resolve()
+    await turn
+    assert.equal(events.at(-1).phase,'listening')
+    assert.equal(events.at(-1).afterSpeech,'clip-id')
+    session.io.speak=async()=>{throw new Error('playback failed')}
+    await session.receive(samples)
+    assert.equal(events.at(-1).phase,'standby')
+    assert.equal(events.filter(e=>e.afterSpeech).length,1)
+  } finally { session.stop() }
 })

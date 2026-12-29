@@ -14,10 +14,32 @@
       <img id="fallback" class="fallback" src="../icon.png" alt="" draggable="false">
       <video class="clip" muted loop playsinline preload="auto" aria-hidden="true"></video>
       <video class="clip" muted loop playsinline preload="auto" aria-hidden="true"></video>
+      <svg class="clip speech-face" viewBox="0 0 640 360" aria-hidden="true">
+        <defs>
+          <radialGradient id="skin">
+            <stop offset="55%" stop-color="#f2e1d8"/>
+            <stop offset="100%" stop-color="#f2e1d8" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g id="lips" transform="translate(308 207)">
+          <ellipse rx="9" ry="6.5" fill="url(#skin)"/>
+          <path d="M-5 -1 Q0 2.4 5 -1" stroke="#995c57" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <g id="jaw">
+            <path d="M-7 -3 Q0 -4 7 -3 C6 8 -5 9 -7 -3Z" fill="#963f52" stroke="#77394a" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M-4.8 1.4 Q0 -1.4 4.8 1.4 Q0 8.8 -4.8 1.4" fill="#ff9392"/>
+            <path d="M-5.8 -2.7 Q0 -3.5 5.8 -2.7 Q0 -.6 -5.8 -2.7" fill="#fff0e4"/>
+          </g>
+        </g>
+      </svg>
+      <canvas id="whale" width="408" height="504" hidden aria-hidden="true"></canvas>
     </div>
     <div id="effects" aria-hidden="true"></div>
   </div>
   <script src="play.js"></script>
+  <script src="props.js"></script>
+  <script src="reactions.js"></script>
+  <script src="vendor/live2dcubismcore.min.js"></script>
+  <script src="live2d.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

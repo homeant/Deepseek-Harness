@@ -93,6 +93,40 @@ window.__ModuleLoader__.load({
       ['wakeStep', '唤醒桌宠', 'Wake the pet'],
       ['followStep', '连续追问', 'Ask a follow-up'],
       ['outputStep', '语音播报', 'Speak the reply'],
+      ['alignmentStep', '中文口型同步', 'Chinese lip sync'],
+      ['alignOptional', '可选 · 本机运行', 'Optional · On device'],
+      ['align_unsupported', '逐字对齐需要 Apple 芯片的 Mac。当前使用拼音估算口型。', 'Word alignment requires a Mac with Apple silicon. Using estimated lip movements.'],
+      ['align_missing', '未安装', 'Not installed'],
+      ['align_needsRuntime', '缺少运行环境', 'Runtime required'],
+      ['align_disabled', '已关闭', 'Off'],
+      ['align_standby', '待机', 'Standby'],
+      ['align_loading', '加载中', 'Loading'],
+      ['align_running', '运行中', 'Running'],
+      ['align_fault', '需要修复', 'Needs repair'],
+      ['alignToggle', '按汉字发音时间同步口型', 'Match lip movements to each spoken character'],
+      ['alignHint', '播报时自动启动，空闲约 90 秒后退出。关闭后仍可使用拼音估算口型。', 'Starts with speech and stops after 90 seconds idle. When off, timing is estimated from pinyin.'],
+      ['alignSize', '从 Hugging Face 下载约 {size} GB，安装并检测通过后自动启用。', 'Download about {size} GB from Hugging Face. Enables automatically after testing.'],
+      ['alignEnv', '还需联网安装独立 Python 环境。', 'An isolated Python runtime will also be downloaded.'],
+      ['alignInstall', '安装并启用', 'Install and enable'],
+      ['alignRuntime', '安装运行环境并启用', 'Set up runtime and enable'],
+      ['alignChoose', '使用已有模型', 'Use existing model'],
+      ['alignChange', '更改目录', 'Change folder'],
+      ['alignPath', '模型文件夹路径', 'Model folder path'],
+      ['alignApply', '验证并启用', 'Verify and enable'],
+      ['alignCheck', '检测模型', 'Test model'],
+      ['alignPassed', '检测通过', 'Test passed'],
+      ['align_download', '正在下载模型', 'Downloading model'],
+      ['align_verify', '正在校验模型文件…', 'Verifying model files…'],
+      ['align_runtime', '正在安装 Python 和依赖…', 'Installing Python and dependencies…'],
+      ['align_test', '正在测试本机推理…', 'Testing local inference…'],
+      ['align_saving', '正在保存设置…', 'Saving settings…'],
+      ['alignError_selection', '目录校验失败，请选择完整的 Qwen3-ForcedAligner-0.6B-8bit 文件夹。原设置已保留。', 'Choose the complete Qwen3-ForcedAligner-0.6B-8bit folder. Previous settings retained.'],
+      ['alignError_invalid', '模型文件缺失或损坏。可重新安装或更改目录。', 'Model files missing or damaged. Reinstall or change the folder.'],
+      ['alignError_integrity', '下载文件校验失败，已丢弃该文件，请重试。', 'File verification failed. The download was discarded. Try again.'],
+      ['alignError_runtime', '运行环境安装或检测失败。请检查网络和磁盘空间后重试。', 'Runtime setup or test failed. Check your connection and disk space, then retry.'],
+      ['alignError_download', '下载失败，请检查网络后重试。已校验的文件可复用。', 'Download failed. Check your connection and retry. Verified files will be reused.'],
+      ['alignError_save', '设置保存失败，请检查插件目录的写入权限。', 'Could not save settings. Check write access to plugin data.'],
+      ['alignError_space', '磁盘空间不足，请清理后重试。', 'Free up disk space and retry.'],
       ['outputModel', '语音输出模型', 'Speech output model'],
       ['outputLocal', '本机合成', 'On-device synthesis'],
       ['outputCloud', '远程合成', 'Cloud synthesis'],
@@ -181,7 +215,7 @@ window.__ModuleLoader__.load({
       ['appleSetup', 'Apple 听写需要 macOS 26、Swift 编译工具和普通话听写模型。', 'Apple Dictation requires macOS 26, Swift build tools and the Mandarin dictation model.'],
       ['whisperSetup', 'Whisper 需要本机安装 whisper-cli 和多语言模型。', 'Whisper needs whisper-cli and a multilingual model on this computer.'],
       ['voiceDisabled', '关闭语音对话', 'Voice chat off'],
-      ['voiceHint', '回答首句和追问，可调用工具。对话文字保存在 DSH。', 'Transcripts go to this model in a standard DSH session with tools.'],
+      ['voiceHint', '回答问题、调用工具，并根据对话语境和情绪选择桌宠动作。对话文字保存在 DSH。', 'Answers questions, uses tools and chooses gestures based on the conversation and tone. Transcripts are saved in DSH.'],
       ['chatterHint', '小剧场开启后，交替生成一句短台词。', 'Alternates with stories when pet stories are enabled.'],
       ['modelPartial', '部分供应商的模型列表暂时不可用。', 'Some providers could not list their models.'],
       ['modelEmpty', '未找到其他可选模型。', 'No additional models found.'],
@@ -217,7 +251,7 @@ window.__ModuleLoader__.load({
       ['skillForgetConfirm', '移除「{name}」这份草稿？已装进技能库的副本不会自动删除。', 'Remove the “{name}” draft? An already-installed copy stays in your skill library.'],
       ['activityTitle', '最近动态', 'Activity'],
       ['motionsTitle', '已学动作', 'Learned moves'],
-      ['motionsIntro', '知鲸空闲时会随机表演这些动作。', 'KnowWhale picks from these moves while idle.'],
+      ['motionsIntro', '学会后自动加入桌宠右键菜单「日常动作」。知鲸会在空闲时随机表演，对话模型也能选择一个动作在说完后播放。', 'New moves appear in the Daily actions menu. KnowWhale can perform them while idle or after a voice reply when chosen by the chat model.'],
       ['motionsUnavailable', '动作库暂时无法读取，请检查知鲸数据目录。', 'Cannot read the motion library. Check the KnowWhale data folder.'],
       ['motionsEmpty', '还没学会新动作', 'No moves learned yet'],
       ['motionsHow', '右键桌宠，开启语音唤醒后选择「现在提议一个新动作」。同意生图后，学会的动作会出现在这里。', 'Right-click the desktop pet, enable voice wake, then choose “Suggest a new move now”. Moves learned after your approval will appear here.'],
@@ -637,6 +671,14 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-audio-mode { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
 .dyx-audio-mode::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #29a688; }
 .dyx-audio-mode.is-remote::before { background: #dd9129; }
+.dyx-align { padding: 12px 14px; border-radius: 9px; background: var(--tint); font-size: 13px; overflow-wrap: anywhere; }
+.dyx-align .dyx-audio-mode.is-off::before { background: var(--muted); }
+.dyx-align .dyx-toggle-row { padding: 8px 0 0; border: 0; }
+.dyx-align-row { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.dyx-align-row:first-child { margin-top: 0; }
+.dyx-align-row progress { flex: 1; min-width: 64px; width: 100px; accent-color: var(--blue); }
+.dyx-align .dyx-input { margin-top: 8px; width: 100%; box-sizing: border-box; }
+.dyx-align .dyx-output-error { margin: 8px 0 0; }
 .dyx-voice-steps { list-style: none; padding: 0; margin: 18px 0 0; }
 .dyx-voice-step { position: relative; padding-left: 34px; }
 .dyx-voice-step:not(:last-child) { padding-bottom: 18px; }
@@ -1339,6 +1381,80 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
               t(running ? 'speechWorking' : action)) : null,
         status === 'error' && openPlugin ? h('button', { type: 'button', className: 'dyx-mini', onClick: openPlugin }, t('speechManage')) : null
       );
+    }
+
+    function AlignmentSetup({ t, busy }) {
+      const [info, setInfo] = useState(null);
+      const [error, setError] = useState('');
+      const [directory, setDirectory] = useState(null);
+      const [waiting, setWaiting] = useState(false);
+      const request = useRef(null);
+      const timer = useRef(null);
+      const update = useCallback(async (operation = 'status', path) => {
+        clearTimeout(timer.current);
+        request.current?.abort();
+        const controller = request.current = new AbortController();
+        if (operation !== 'status') setWaiting(true);
+        try {
+          const { alignment } = await runAction('alignmentSetup', { operation, directory: path }, controller.signal);
+          if (controller.signal.aborted) return;
+          setInfo(alignment);
+          setError('');
+          if (operation === 'select') setDirectory(null);
+          if (alignment.state !== 'unsupported') {
+            timer.current = setTimeout(() => update(), alignment.progress || alignment.state === 'loading' ? 600 : 4000);
+          }
+        } catch (err) {
+          if (!controller.signal.aborted) setError(err.message);
+        } finally {
+          if (!controller.signal.aborted) setWaiting(false);
+        }
+      }, []);
+      useEffect(() => {
+        void update();
+        return () => { clearTimeout(timer.current); request.current?.abort(); };
+      }, [update]);
+      const hint = text => h('div', { className: 'dyx-toggle-hint' }, text);
+      const button = (label, onClick, primary = false, disabled = busy || waiting) =>
+        h('button', { type: 'button', className: primary ? 'dyx-btn is-small is-primary' : 'dyx-btn is-small',
+          onClick, disabled }, t(label));
+      if (error) return h('div', { className: 'dyx-align-row' }, error, button('retry', () => update()));
+      if (!info) return hint(t('setup_checking'));
+      const { state, progress, enabled, dir, managed, totalBytes, runtimeReady, verified } = info;
+      if (state === 'unsupported') return hint(t('align_unsupported'));
+      const download = state === 'missing' || info.error === 'invalid';
+      const runtime = !runtimeReady || info.error === 'runtime';
+      const editing = directory !== null;
+      const percent = progress && Math.floor(progress.bytes * 100 / totalBytes);
+      return h('div', { className: 'dyx-align' },
+        h('div', { className: 'dyx-align-row', role: 'status' },
+          h('strong', null, 'Qwen3-ForcedAligner-0.6B-8bit'),
+          h('span', { className: cx('dyx-audio-mode', !enabled && 'is-off', state === 'fault' && 'is-remote') }, t('align_' + state)),
+          verified && !progress && !info.error ? h('span', { className: 'dyx-audio-mode' }, t('alignPassed')) : null),
+        state !== 'missing' && runtimeReady ? h(Toggle, { label: t('alignToggle'), hint: t('alignHint'),
+          checked: enabled, disabled: busy || waiting || !!progress || editing,
+          onChange: on => update(on ? 'enable' : 'disable') }) : hint(t('alignToggle')),
+        !editing ? hint(download ? managed : dir) : null,
+        info.error && !progress ? h('div', { className: 'dyx-output-error', role: 'alert' }, t('alignError_' + info.error)) : null,
+        progress ? h('div', { className: 'dyx-align-row', role: 'status' },
+          t('align_' + progress.phase),
+          progress.phase === 'download' ? percent + '%' : null,
+          h('progress', { max: totalBytes, value: progress.phase === 'download' ? progress.bytes : undefined,
+            'aria-label': t('align_' + progress.phase) }),
+          progress.phase !== 'saving' ? button('cancel', () => update('cancel'), false, waiting) : null)
+        : h(React.Fragment, null,
+          !editing && download ? hint(t('alignSize', { size: (totalBytes / 1e9).toFixed(2) })) : null,
+          runtime ? hint(t('alignEnv')) : null,
+          editing ? h('input', { className: 'dyx-input', 'aria-label': t('alignPath'), value: directory,
+            placeholder: info.defaultDir, spellCheck: false, disabled: waiting, onChange: e => setDirectory(e.target.value) }) : null,
+          editing ? h('div', { className: 'dyx-align-row' },
+            button('alignApply', () => update('select', directory), true, busy || waiting || !directory.trim()),
+            button('cancel', () => setDirectory(null)))
+          : h('div', { className: 'dyx-align-row' },
+            download || runtime ? button(download ? 'alignInstall' : 'alignRuntime', () => update('install'), true)
+              : button('alignCheck', () => update('verify')),
+            button(state === 'missing' ? 'alignChoose' : 'alignChange', () => setDirectory(state === 'missing' ? '' : dir)))
+        ));
     }
 
     // Normalize locally so only a bounded mono WAV, without file metadata, leaves the form.
@@ -2175,7 +2291,8 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
               recognizerRow('followupRecognizer', 'followupHint'),
               settings.followupRecognizer === 'apple' ? editor('followupAppleHints') : null, setupAtWake ? null : setup),
             step(3, 'replyStep', null, answer, memory),
-            renderOutput(step))
+            renderOutput(step),
+            step(5, 'alignmentStep', t('alignOptional'), h(AlignmentSetup, { t, busy })))
         );
       };
 

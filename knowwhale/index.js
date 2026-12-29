@@ -260,6 +260,10 @@ export function makeHttpHandler(service, logger) {
       const body = await readJsonBody(req)
       let result
       switch (body.action) {
+        case 'alignmentSetup':
+          await service.ready
+          result = { alignment: await service.alignment.action(body) }
+          break
         case 'addRoot':
           result = { root: await service.addRoot(body.path, body.label) }
           break
@@ -332,10 +336,20 @@ export function makeDesktopStateHandler(service, desktop) {
         if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' })
         const controller = new AbortController()
         res.once('close', () => controller.abort())
+        // Only send playback levels over the authenticated desktop request.
+        // Keep the regular JSON response if playback never starts.
+        const onLevel = req.headers.accept === 'application/x-ndjson' ? (level, mouth) => {
+          if (res.destroyed || res.writableEnded || res.writableNeedDrain) return
+          if (!res.headersSent) res.writeHead(200, {
+            'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store',
+          })
+          res.write(JSON.stringify({ level: Math.round(level * 100) / 100, mouth }) + '\n')
+        } : undefined
         const result = req.headers['content-type'] === 'audio/wav'
           ? await service.desktopTranscribe(req.headers['x-pet-stage'], req.headers['x-pet-recognizer'],
             await readBody(req, 640044), controller.signal)
-          : await service.desktopTurn(await readJsonBody(req), controller.signal)
+          : await service.desktopTurn(await readJsonBody(req), controller.signal, onLevel)
+        if (res.headersSent) return res.end(JSON.stringify({ ok: true, result }) + '\n')
         if (!res.destroyed) sendJson(res, 200, { ok: true, result })
         return
       }
@@ -372,6 +386,7 @@ export function makeDesktopStateHandler(service, desktop) {
         sampledAt: Date.now(),
       })
     } catch (error) {
+      if (res.headersSent) return res.end('{"ok":false}\n')
       if (!res.destroyed) sendJson(res, statusFor(error), { ok: false, error: 'desktop request failed' })
     }
   }

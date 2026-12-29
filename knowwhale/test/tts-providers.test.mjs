@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import https from 'node:https'
+import { Readable, Writable } from 'node:stream'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -58,14 +60,19 @@ test('manual HTTPS output binds the credential to the model and does not copy se
   assert.doesNotMatch(await readFile(join(dataDir, 'state.json'), 'utf8'), /manual-secret/)
   assert.doesNotMatch(JSON.stringify(await service.getStateSnapshot()), /manual-secret/)
   await assert.rejects(store.resolve({ ...model, address: 'https://other.example.org' }))
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
+  const request = t.mock.method(https, 'request', (url, init, respond) => {
     assert.equal(url, address + '/audio/speech')
-    assert.equal(init.redirect, 'error')
+    assert.equal(init.method, 'POST')
     assert.equal(init.headers.Authorization, 'Bearer manual-secret')
-    assert.deepEqual(JSON.parse(init.body), { model: 'model-one', voice: 'speaker:1', input: '你好', response_format: 'pcm' })
-    return new Response(new Uint8Array([1,2]), { headers: { 'Content-Type': 'audio/pcm' } })
+    return new Writable({ write(chunk, encoding, done) {
+      assert.equal(init.headers['content-length'], chunk.length)
+      assert.deepEqual(JSON.parse(chunk), { model: 'model-one', voice: 'speaker:1', input: '你好', response_format: 'pcm' })
+      respond(Object.assign(Readable.from([Buffer.from([1, 2])]), { statusCode: 200, headers: { 'content-type': 'audio/pcm' } }))
+      done()
+    } })
   })
   const audio = await openAudio(model, id, '你好', AbortSignal.timeout(2000), await store.resolve(model))
+  assert.equal(request.mock.callCount(), 1)
   assert.equal(audio.rate, 24000)
   audio.source.destroy()
   await service.configureOutput('removeOutput', { id: model.id })

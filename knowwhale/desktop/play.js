@@ -8,9 +8,14 @@ const ACTS = {
   dance: { label: '左右跳舞', clip: 'idle', lines: ['左一步，右一步～', '尾巴也跟着打拍子！'] },
   drift: { label: '乘浪漂游', clip: 'idle', lines: ['小浪花，出发！', '顺着洋流去兜风。'] },
   glow: { label: '寻找萤光', clip: 'exploring', lines: ['是谁把海底点亮啦？', '这里有一盏小小的灯。'] },
+  surf: { label: '海上冲浪', clip: 'idle', props: true, lines: ['下一朵浪花，我来啦！', '看我飞过浪尖！'] },
+  climb: { label: '爬山插旗', clip: 'exploring', props: true, lines: ['山顶能看见海吗？', '再往上跳三步！'] },
+  code: { label: '敲代码', clip: 'idle', props: true, lines: ['写个小程序送你！', '让小鱼游进屏幕里～'] },
 }
 
 const ACT_SECONDS = 10
+// The studio encodes four repetitions of one gesture into each clip.
+const LEARNED_PHRASE_MS = ACT_SECONDS * 1000 / 4
 const EFFECTS = ['none', 'orb', 'star', 'heart', 'halo']
 
 // Each cue is [second, x, y, tilt, effect]. Leave time for the last particles
@@ -37,6 +42,12 @@ function composeMotion(action, random = Math.random) {
   const accent = pick(['star', 'halo', 'heart'])
   // A sleepy nod, a double take over the map, or a leap with a wind-up.
   switch (action) {
+    case 'surf':
+      return [[2, reach, 1, lean, 'orb'], [5, -reach, lift, -lean, 'star'], [8, reach, 0, lean, 'none']]
+    case 'climb':
+      return [[2, -reach, lift, lean, 'none'], [4, 0, lift, -lean, 'none'], [7, reach, 0, 0, accent]]
+    case 'code':
+      return [[2, reach, 0, lean, 'none'], [5, -reach, 2, -lean, 'none'], [8, 0, lift, 0, accent]]
     case 'nap':
       return [[2, 0, 2, lean, 'none'], [4, 0, 3, lean, 'none'],
         [5, 0, lift, -lean, pick(['orb', 'star'])], [7, 0, -2, 0, 'none']]
@@ -217,7 +228,24 @@ function createPlayDirector({ render, requestPlan, random = Math.random, now = D
     timer = schedule(() => rest(), tickled ? 6500 : 2600)
   }
 
-  return { update, carry, release }
+  function react(name) {
+    const actions = typeof module === 'undefined' ? REACTIONS : require('./reactions.js').REACTIONS
+    if (state !== 'idle' || dragging || reduced) return
+    const learned = library.find(item => item.id === name)
+    if (learned) {
+      lastLearned = learned.id
+      if (debut?.id === name) debut = null
+      present('learned', { clip: name, learned })
+      timer = schedule(() => rest(), LEARNED_PHRASE_MS)
+      return
+    }
+    if (!Object.hasOwn(actions, name)) return
+    const { seconds, fallback } = actions[name]
+    present('reaction', { clip: fallback, reaction: name })
+    timer = schedule(() => rest(), seconds*1000)
+  }
+
+  return { update, carry, release, react }
 }
 
-if (typeof module !== 'undefined') module.exports = { ACTS, ACT_SECONDS, EFFECTS, validMotion, composeMotion, createPlayDirector }
+if (typeof module !== 'undefined') module.exports = { ACTS, ACT_SECONDS, LEARNED_PHRASE_MS, EFFECTS, validMotion, composeMotion, createPlayDirector }

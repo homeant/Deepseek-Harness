@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
-import { Readable } from 'node:stream'
+import http from 'node:http'
+import https from 'node:https'
+import { addAbortSignal, Readable } from 'node:stream'
 import { providerModelId, providerUrl } from './tts-providers.mjs'
 import qwen from '../desktop/qwen-tts.cjs'
 
@@ -110,15 +112,40 @@ export async function uploadVoice(profile, { name, transcript, audio }, key) {
 export async function openAudio(model, id, text, signal, key) {
   const voice = model.voices.find(item => item.id === id)
   if (!voice || Boolean(model.remote) !== (key !== undefined)) throw new Error('Invalid speech route')
-  const response = await speechRequest(model.address, '/audio/speech', {
+  const root = model.remote ? providerUrl(model.address) : localUrl(model.address)
+  const body = JSON.stringify({
     model: model.name, voice: voice.value || id.split(':').at(-1), input: text, response_format: 'pcm',
-  }, signal, key)
-  const rate = Number(response.headers.get('x-sample-rate') || 24000)
-  if (!/^(?:audio\/(?:pcm|raw)|application\/octet-stream)\b/i.test(response.headers.get('content-type')) || !Number.isInteger(rate) || rate < 8000 || rate > 96000) {
-    await response.body?.cancel()
-    throw new Error('Unexpected audio format')
-  }
-  return { source: Readable.fromWeb(response.body), rate }
+  })
+  // A close-delimited PCM stream can end while ffplay is backpressured.
+  // Use IncomingMessage directly to avoid nodejs/undici#5360 in the desktop host.
+  const transport = model.remote ? https : http
+  return new Promise((resolve, reject) => {
+    const request = transport.request(root + '/audio/speech', {
+      method: 'POST', signal,
+      headers: {
+        'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
+        'accept-encoding': 'identity', ...(key && { Authorization: 'Bearer ' + key }),
+      },
+    }, source => {
+      const rate = Number(source.headers['x-sample-rate'] ?? 24000)
+      const type = source.headers['content-type'] || ''
+      const encoding = source.headers['content-encoding'] || 'identity'
+      if (source.statusCode < 200 || source.statusCode >= 300) {
+        source.destroy()
+        return reject(new Error('TTS service unavailable'))
+      }
+      if (!/^(?:audio\/(?:pcm|raw)|application\/octet-stream)\b/i.test(type) || encoding !== 'identity'
+          || !Number.isInteger(rate) || rate < 8000 || rate > 96000) {
+        source.destroy()
+        return reject(new Error('Unexpected audio format'))
+      }
+      // Cancelling the request alone can look like a normal EOF for this framing.
+      if (signal) addAbortSignal(signal, source)
+      resolve({ source, rate })
+    })
+    request.on('error', reject)
+    request.end(body)
+  })
 }
 
 function supported(info) {
@@ -154,11 +181,15 @@ export function selectedOutput(models, id) {
     || (model.upload && !model.voices.length && id === model.id + ':')))
 }
 
-export async function playOutput(registry, id, text, signal, model, player = qwen, key) {
+export async function playOutput(registry, id, text, signal, model, player = qwen, key, onLevel, aligner, cues) {
   signal.throwIfAborted()
   if (id.startsWith('local:') || id.startsWith('provider:')) {
     const { source, rate } = await openAudio(model, id, text, signal, key)
-    return player.playPcm(source, signal, rate)
+    try {
+      return await player.playPcm(source, signal, rate, onLevel, text, aligner, cues)
+    } finally {
+      source.destroy()
+    }
   }
   const [, location, providerId, voice] = id.split(':')
   const spec = registry.resolve({ text, voice })
@@ -167,5 +198,5 @@ export async function playOutput(registry, id, text, signal, model, player = qwe
     throw new Error('Speech provider changed')
   }
   const stream = Readable.from(registry.synthesize(spec, signal), { objectMode: false })
-  await player.playPcm(stream, signal, info.audio.sampleRate)
+  await player.playPcm(stream, signal, info.audio.sampleRate, onLevel, text, aligner, cues)
 }

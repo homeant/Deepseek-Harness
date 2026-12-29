@@ -347,3 +347,65 @@ test('parallel voice requests stay separate and protected actions still go to DS
   ac.abort()
   assert.equal(await second, 'cancelled')
 })
+
+import { spokenReply } from '../lib/voice-session.mjs'
+import { REACTIONS } from '../desktop/reactions.js'
+
+test('one conversational turn chooses gestures in context, independent of spoken wording', async t => {
+  const { api, ask, pending, emit } = await harness(t)
+  const lines = ['【动作：张臂安慰】我知道了。','【动作：点头】我知道了。','我知道了。']
+  const sessions = []
+  api.sessionController.prompt = async ({sessionId}) => {
+    sessions.push(sessionId)
+    const prompt = pending.get('knowwhale-voice').text
+    for (const {label} of Object.values(REACTIONS)) assert.ok(prompt.includes(label))
+    emit('turn/start',{})
+    emit('assistant/message',{message:{content:[{type:'text',text:'【动作：哭泣】中间步骤。'}]}})
+    emit('assistant/message',{message:{content:[{type:'text',text:lines.shift()}]}})
+    emit('turn/end',{reason:{kind:'completed'}})
+  }
+  assert.deepEqual(await ask('context'), {text:'我知道了。',cues:[{name:'comfort',at:0}]})
+  assert.deepEqual(await ask('context'), {text:'我知道了。',cues:[{name:'nod',at:0}]})
+  assert.equal(await ask('context'),'我知道了。')
+  assert.equal(sessions.length,3)
+  assert.equal(new Set(sessions).size,1)
+})
+
+test('remove control markers before speech, filter unsupported, crowded and truncated cues', () => {
+  assert.deepEqual(spokenReply(' 【动作：点头】**听起来真的很棒。** 【动作:加油】你做到了！【动作：挥手】继续吧。'),
+    { text:'听起来真的很棒。 你做到了！继续吧。', cues:[{name:'nod',at:0},{name:'cheer',at:8}] })
+  assert.deepEqual(spokenReply('【动作：眨单眼】好呀【动作：哭泣】。'),{text:'好呀。',cues:[{name:'wink',at:0}]})
+  assert.equal(spokenReply('【动作：执行脚本】你好呀。'), '你好呀。')
+  assert.equal(spokenReply('说完了。【动作：运动】'),'说完了。')
+  assert.equal(spokenReply('知道了。'+'好'.repeat(145)+'【动作：挥手】再见。'),'知道了。其余内容请看语音会话。')
+  assert.throws(()=>spokenReply('【动作：摇头】'),/Empty/)
+})
+
+test('learned names enter the next conversation turn and disappear on removal without disclosing paths', async t => {
+  const { api, pending, emit, directory, run } = await harness(t)
+  const service = new ExplorerService({dataDir:directory,scheduler:false,
+    services:{voiceTurn:run,llm:()=>({isModelInCatalog:()=>true})}})
+  t.after(()=>service.dispose())
+  const expectedModel = 'dsh:ark/deepseek'
+  await service.updateSettings({petDisplay:'desktop',voiceModel:expectedModel})
+  const prompts = []
+  const name = '捧着小雪球鞠躬'
+  const id = '12345678-1234-1234-1234-123456789012'
+  api.sessionController.prompt = async () => {
+    prompts.push(pending.get('knowwhale-voice').text)
+    emit('turn/start',{})
+    emit('assistant/message',{message:{content:[{type:'text',text:'【动作：点头】谢谢你！【动作：'+name+'】'}]}})
+    emit('turn/end',{reason:{kind:'completed'}})
+  }
+  const ask = () => service.desktopTurn({purpose:'voice',question:'太棒了！',expectedModel,
+    conversation:'a'.repeat(36),learned:[{id,name}]})
+  const normal = {text:'谢谢你！', cues:[{name:'nod',at:0}]}
+  assert.deepEqual(await ask(),normal)
+  await service.studio.save([{id,name,learnedAt:1}])
+  assert.deepEqual(await ask(),{...normal,afterSpeech:id})
+  await service.studio.remove(id)
+  assert.deepEqual(await ask(),normal)
+  assert.deepEqual(prompts.map(s=>s.includes(name)),[false,true,false])
+  assert.ok(prompts.every(s=>!s.includes(id) && !s.includes(directory)))
+  assert.equal(spokenReply('好呀。【动作：file:///example.webm】',new Map([[name,id]])),'好呀。')
+})

@@ -68,6 +68,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   transform-origin: 50% 90%;
 }
 .fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#whale { position: absolute; width: 146px; height: auto; left: 7px; bottom: 16px; }
 .clip {
   position: absolute;
   top: -18.571%;
@@ -79,6 +80,18 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   opacity: 0;
 }
 .clip.is-playing { opacity: 1; }
+.clip.is-playing[data-clip="speaking"] ~ .speech-face { opacity: 1; }
+#jaw {
+  transform: scale(.55, 0);
+  transition: transform 45ms linear;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage:has(.is-playing[data-clip="speaking"]) {
+    scale: 1 var(--voice-lift, 1);
+    transition: scale 180ms ease-out;
+  }
+}
+.props { position: absolute; inset: 0; width: 100%; height: 100%; }
 #effects { position: absolute; inset: 0; }
 .particle { position: absolute; line-height: 1; text-align: center; }
 .orb {
