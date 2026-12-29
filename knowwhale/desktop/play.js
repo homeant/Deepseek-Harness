@@ -86,6 +86,9 @@ function createPlayDirector({ render, requestPlan, random = Math.random, now = D
   let current = ''
   let last = ''
   let deck = []
+  let library = []
+  let lastLearned
+  let debut
   let story = []
   let version = 0
   let revision
@@ -121,8 +124,10 @@ function createPlayDirector({ render, requestPlan, random = Math.random, now = D
   }
 
   function draw() {
-    if (!deck.length) deck = Object.keys(ACTS)
-    if (deck.length === 1 && deck[0] === last) deck = Object.keys(ACTS)
+    if (!deck.length || (deck.length === 1 && deck[0] === last)) {
+      deck = Object.keys(ACTS)
+      if (library.length) deck.push('learned')
+    }
     const choices = deck.filter(name => name !== last)
     const name = choices[Math.floor(random() * choices.length)]
     deck.splice(deck.indexOf(name), 1)
@@ -131,14 +136,22 @@ function createPlayDirector({ render, requestPlan, random = Math.random, now = D
 
   function perform() {
     const step = story.shift()
-    const name = step?.action || draw()
-    const act = ACTS[name]
+    const name = step?.action || (debut && last !== 'learned' ? 'learned' : draw())
+    let learned
+    if (name === 'learned') {
+      const choices = library.filter(item => library.length === 1 || item.id !== lastLearned)
+      learned = debut || choices[Math.floor(random() * choices.length)]
+      lastLearned = learned.id
+      debut = null
+      deck = deck.filter(item => item !== 'learned')
+    }
+    const act = learned ? { clip: learned.id, lines: [learned.name + '！'] } : ACTS[name]
     last = name
     const speak = speech !== 'silent' && (step || speech === 'chatty' || ++actsSinceLine >= 3)
     const line = speak ? step?.line || act.lines[Math.floor(random() * act.lines.length)] : ''
     if (speak) actsSinceLine = 0
     const motion = validMotion(step?.motion) ? step.motion : composeMotion(name, random)
-    present(name, { clip: act.clip, line, ai: !!step, motion })
+    present(name, { clip: act.clip, line, ai: !!step, motion, learned })
     // Existing transparent clips all return to their neutral pose at ten seconds.
     timer = schedule(() => {
       if (story.length) {
@@ -149,11 +162,19 @@ function createPlayDirector({ render, requestPlan, random = Math.random, now = D
   }
 
   function update(next) {
+    if (Array.isArray(next.motionClips)) {
+      const newest = next.motionClips.at(-1)
+      if (state && newest && !library.some(item => item.id === newest.id)) debut = newest
+      library = next.motionClips
+      if (debut && !library.some(item => item.id === debut.id)) debut = null
+      if (!library.length) deck = deck.filter(name => name !== 'learned')
+    }
     const nextState = next.offline ? 'offline' : next.state || 'idle'
     const nextActivity = next.desktopActivity || 'lively'
     const nextModel = next.desktopModel || 'off'
     const nextSpeech = next.speech || 'normal'
-    if (revision === next.storyRevision && nextSpeech === speech && nextState === state && nextActivity === activity && nextModel === model && !!next.reduced === reduced) return
+    const removed = current === 'learned' && !library.some(item => item.id === lastLearned)
+    if (!removed && revision === next.storyRevision && nextSpeech === speech && nextState === state && nextActivity === activity && nextModel === model && !!next.reduced === reduced) return
     if (model !== nextModel || revision !== next.storyRevision) nextPlan = 0
     revision = next.storyRevision
     speech = nextSpeech

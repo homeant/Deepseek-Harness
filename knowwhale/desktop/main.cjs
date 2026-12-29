@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const { sanitizeRegions, anyRegionContains } = require('./geometry.cjs')
 const { engineName, isRemote, whisperPaths } = require('./recognition.cjs')
 const { outputSelection, outputMenu } = require('./output-menu.cjs')
+const { CreationDirector } = require('./creation.cjs')
 const { VoiceSession } = require('./voice.cjs')
 
 const stateUrl = process.env.KNOWWHALE_DESKTOP_STATE_URL || ''
@@ -40,9 +41,31 @@ let voiceConfig = null
 let voiceId = 0
 let output = outputSelection()
 let preview
+let learnedCount = null
+const creation = new CreationDirector(requestTurn)
+const pauseOffersFile = path.join(app.getPath('userData'), 'pause-motion-offers')
+creation.automatic = !fs.existsSync(pauseOffersFile)
+
+function setMotionOffers(enabled) {
+  creation.automatic = enabled
+  if (!enabled) creation.interrupt()
+  try {
+    if (enabled) fs.rmSync(pauseOffersFile, { force: true })
+    else fs.writeFileSync(pauseOffersFile, '', { mode: 0o600 })
+  } catch {
+    dialog.showErrorBox('设置未保存', '本次更改仅在当前桌宠运行期间生效。')
+  }
+}
+
+ipcMain.on('pet-stage', (event, rest, reduced) => {
+  if (event.sender === win?.webContents) creation.stage(rest === true, reduced !== false)
+})
 
 function configureOutput(data) {
-  if (output.id !== data.speechOutput) preview?.abort()
+  if (output.id !== data.speechOutput) {
+    creation.interrupt()
+    preview?.abort()
+  }
   output = outputSelection(data.outputModels, data.speechOutput)
   if (voice) voice.speaker = output.speaker?.id
 }
@@ -117,7 +140,7 @@ function configureVoice(data) {
   voiceConfig.followupAppleHints = data.followupAppleHints
   voiceConfig.wakeRecognizer = data.wakeRecognizer ?? 'whisper'
   voiceConfig.followupRecognizer = data.followupRecognizer ?? 'whisper'
-  voice?.approval(Boolean(data.voiceApprovalPending))
+  voice?.approval(data.voiceApproval || Boolean(data.voiceApprovalPending))
 }
 
 function startVoice() {
@@ -125,12 +148,12 @@ function startVoice() {
   if (voice || !voiceConfig || !speaker || !win || win.isDestroyed()) return
   preview?.abort()
   const id = ++voiceId
-  const notify = ({ phase, line }) => {
+  const notify = ({ phase, line, feedback }) => {
     if (id !== voiceId) return
     if (phase === 'off') voice = null
     if (line && phase !== 'off') storyRequest?.abort()
     const appleWake = phase === 'standby' && voiceConfig?.wakeRecognizer === 'apple'
-    if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line, appleWake })
+    if (win && !win.isDestroyed()) win.webContents.send('pet-voice', { id, phase, line, appleWake, feedback })
   }
   try {
     if ([voiceConfig.wakeRecognizer, voiceConfig.followupRecognizer].includes('whisper')) whisperPaths()
@@ -154,6 +177,12 @@ function voiceMenu() {
       ? { label: '关闭语音唤醒并释放麦克风', click: () => voice?.stop() }
       : { label: '开启语音唤醒「' + (voiceConfig?.wakeWord || 'DeepSeek') + '」', enabled: !!voiceConfig && !!speaker, click: startVoice },
     { label: notice, enabled: false },
+    { type: 'separator' },
+    { label: learnedCount === null ? '动作库未连接，请检查或重启 DSH' : '已学动作 · ' + learnedCount + ' 个', enabled: false },
+    { label: '空闲时语音提议新动作', type: 'checkbox', checked: creation.automatic,
+      click: item => setMotionOffers(item.checked) },
+    { label: creation.busy ? '正在创作新动作…' : '现在提议一个新动作…',
+      enabled: !!voice && creation.ready, click: () => { void creation.ask(true) } },
     ...(voice ? [{ label: '说“休息吧”结束本轮对话', enabled: false }] : []),
     { type: 'separator' },
     ...outputMenu(output, selectOutput),
@@ -170,7 +199,7 @@ function voiceMenu() {
 ipcMain.on('pet-mic', (event, id, kind, samples) => {
   if (!voice || id !== voiceId || event.sender !== win?.webContents) return
   if (kind === 'ready' && voice.phase === 'starting') voice.standby()
-  if (kind === 'started' && ['standby', 'listening'].includes(voice.phase)) {
+  if (kind === 'started' && ['standby', 'listening', 'confirming'].includes(voice.phase)) {
     voice.started()
     // Feedback only. Keep the worklet collecting this utterance.
     event.sender.send('pet-voice', { id, phase: 'hearing' })
@@ -373,6 +402,8 @@ async function pollState() {
     if (win && !win.isDestroyed()) {
       storyEnabled = Boolean(configureStory(data))
       configureVoice(data)
+      learnedCount = Array.isArray(data.motionClips) ? data.motionClips.length : null
+      void creation.poll(data, voice, dragActive || !!preview || learnedCount === null)
       win.webContents.send('pet-state', {
         offline: false,
         wakeWord: data.wakeWord,
@@ -383,12 +414,15 @@ async function pollState() {
         desktopModel: data.desktopModel,
         speech: data.speech,
         storyRevision,
+        motionClips: data.motionClips,
       })
     }
   } catch {
+    creation.interrupt()
     offlineCount += 1
     if (offlineCount >= 2 && win && !win.isDestroyed()) {
       storyEnabled = false
+      learnedCount = null
       configureStory(null)
       // Temporary polling failures are not an instruction to disable wake.
       win.webContents.send('pet-state', { offline: true, state: 'idle' })
@@ -398,6 +432,7 @@ async function pollState() {
 
 ipcMain.on('pet-drag-start', () => {
   if (!win || win.isDestroyed()) return
+  creation.interrupt()
   dragActive = true
   setClickThrough(false)
   dragStartBounds = win.getBounds()

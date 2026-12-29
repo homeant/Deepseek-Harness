@@ -55,7 +55,7 @@ ipcRenderer.on('pet-voice', (_event, { id, phase, appleWake }) => {
   if (phase === 'starting') void open(id)
   else if (phase === 'off') close()
   else if (active?.id === id && phase !== 'hearing') {
-    const listening = ['listening', 'standby'].includes(phase)
+    const listening = ['listening', 'standby', 'confirming'].includes(phase)
     active.node?.port.postMessage(appleWake ? 'apple-wake' : listening ? 'listen' : 'pause')
   }
 })

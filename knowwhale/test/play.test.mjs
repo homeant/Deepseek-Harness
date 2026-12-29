@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import play from '../desktop/play.js'
 import { parsePlan, planStory } from '../desktop/planner.mjs'
 
-const { ACTS, createPlayDirector } = play
+const { ACTS, composeMotion, createPlayDirector, validMotion } = play
 const steps = [
   { action: 'map', line: '藏宝图上有个蓝点！' },
   { action: 'chase', line: '蓝点游走啦。' },
@@ -40,11 +40,63 @@ test('idle polling keeps the current act and plays every act before repeating', 
   for (let i = 0; i < Object.keys(ACTS).length; i++) {
     const frame = next()
     actions.add(frame.action)
+    assert.ok(validMotion(frame.motion))
     director.update({ state: 'idle' })
     assert.equal(frames.at(-1), frame)
     assert.equal(next().action, 'rest')
   }
   assert.deepEqual(actions, new Set(Object.keys(ACTS)))
+})
+
+test('every act can vary its choreography within the window and the clip duration', () => {
+  for (const action of Object.keys(ACTS)) {
+    const variants = [0, .25, .5, .75, .99999].map(value => composeMotion(action, () => value))
+    assert.ok(variants.every(validMotion), action)
+    const poses = cues => cues.map(cue => cue.slice(1, 4))
+    assert.notDeepEqual(poses(variants[0]), poses(variants.at(-1)), action)
+  }
+})
+
+const motion = [[1, -20, 3, -6, 'orb'], [8, 20, -16, 6, 'halo']]
+
+test('story and solo models can set timed poses and effects even when the story plays silently', async () => {
+  const generate = async system => {
+    assert.match(system, /motion/)
+    const list = system.includes('必须有1项') ? steps.slice(0, 1) : steps
+    return JSON.stringify({ steps: list.map(step => ({ ...step, motion })) })
+  }
+  assert.deepEqual(await planStory(generate, '', { solo: true }), [{ ...steps[0], motion }])
+  const plan = await planStory(generate, '')
+  const { director, next, timers } = fixture(async () => plan)
+  director.update({ state: 'idle', desktopModel: 'q5', speech: 'silent' })
+  await Promise.resolve()
+  const frame = next()
+  assert.deepEqual(frame.motion, motion)
+  assert.equal(frame.line, '')
+  assert.equal(frame.clip, ACTS.map.clip)
+  assert.deepEqual([...timers.values()], [10000])
+  director.update({ state: 'sorting' })
+  assert.equal(timers.size, 0)
+})
+
+test('invalid cues are discarded as a unit without losing dialogue or another step’s animation', async () => {
+  for (const bad of [
+    null, {}, [], [motion[0]], Array(9).fill(motion[0]), [...motion].reverse(), [motion[0], motion[0]],
+    ...[[9, 0, 0, 0, 'none'], [2, 21, 0, 0, 'orb'], [2, 0, -17, 0, 'star'], [2, 0, 4, 0, 'star'],
+      [2, 0, 0, -7, 'heart'], [2, 0, 0, 0, 'constructor'], [2, '0', 0, 0, 'halo'], [2, 1.5, 0, 0, 'orb'],
+      [2, 0, 0, 0, 'star', 'style'], [2, 0, 0, 0, {}]].map(cue => [motion[0], cue]),
+  ]) {
+    const plan = parsePlan(JSON.stringify({ steps: [
+      { ...steps[0], motion: bad, clip: 'untrusted' }, { ...steps[1], motion }, steps[2],
+    ] }))
+    assert.deepEqual(plan, [steps[0], { ...steps[1], motion }, steps[2]])
+  }
+  const { director, next } = fixture(async () => [{ ...steps[0], motion: [[0]] }])
+  director.update({ state: 'idle', desktopModel: 'q5' })
+  await Promise.resolve()
+  const frame = next()
+  assert.equal(frame.line, steps[0].line)
+  assert.deepEqual(frame.motion, composeMotion('map', () => 0))
 })
 
 test('taps, drags and cancellations respect work, offline and reduced motion', () => {
@@ -143,4 +195,40 @@ test('silent speech keeps gestures and clicks, and a settings revision discards 
   assert.ok(frames.at(-1).line)
   director.update({ state: 'idle', speech: 'chatty' })
   assert.ok(next().line)
+})
+
+test('new drawings debut after the current act, join the shuffle and yield to tasks', () => {
+  const { director, frames, next } = fixture()
+  director.update({ state: 'idle', motionClips: [] })
+  const first = next()
+  const learned = { id: 'one', name: '举起星星灯欢呼', url: 'file:///motions/one.webm' }
+  director.update({ state: 'idle', motionClips: [learned] })
+  assert.equal(frames.at(-1), first)
+  assert.equal(next().action, 'rest')
+  assert.equal(next().learned, learned)
+  assert.equal(next().action, 'rest')
+  for (let i = 0; i < 20 && frames.filter(frame => frame.learned).length < 2; i++) {
+    next()
+    next()
+  }
+  assert.equal(frames.filter(frame => frame.learned).length, 2)
+  director.update({ state: 'sorting' })
+  assert.equal(frames.at(-1).clip, 'sorting')
+})
+
+test('removing a learned act stops playback on the next poll and drops queued debuts', () => {
+  const { director, frames, next } = fixture()
+  const motion = { id: 'one', name: '招手' }
+  const update = motionClips => director.update({ state: 'idle', motionClips })
+  update([])
+  update([motion])
+  assert.equal(next().learned.id, motion.id)
+  update([])
+  assert.equal(frames.at(-1).action, 'rest')
+  update([motion])
+  update([])
+  for (let i = 0; i < 12; i++) {
+    assert.equal(next().learned, undefined)
+    assert.equal(next().action, 'rest')
+  }
 })

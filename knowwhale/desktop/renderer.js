@@ -58,7 +58,7 @@ function scheduleHitRegions() {
 }
 
 // Keep the last decoded frame visible until the next clip is ready.
-async function playClip(name, restart) {
+async function playClip(name, restart, learned) {
   const id = ++generation
   if (!name) {
     for (const video of videos) {
@@ -76,7 +76,7 @@ async function playClip(name, restart) {
   const next = videos.find(video => video !== active)
   next.pause()
   next.dataset.clip = name
-  next.src = '../assets/pet/' + CLIPS[name] + '.webm'
+  next.src = learned?.url || '../assets/pet/' + CLIPS[name] + '.webm'
   next.muted = true
   try {
     await next.play()
@@ -87,7 +87,7 @@ async function playClip(name, restart) {
     active.classList.add('is-playing')
     fallback.hidden = true
   } catch {
-    if (id === generation) void playClip(null)
+    if (id === generation) void playClip(learned ? 'idle' : null)
   }
 }
 
@@ -124,7 +124,7 @@ function halo(x, y, start) {
   const direction = x < 0 ? -1 : 1
   for (let i = 0; i < 7; i++) {
     const size = 8 - i * .75
-    particle('light', 115 + x - size / 2, 148 + y, size, [
+    particle('spark', 115 + x - size / 2, 148 + y, size, [
       { opacity: 0, transform: `translate(${-76 * direction}px, 24px) scale(.3)` },
       { opacity: .9, transform: `translate(${-61 * direction}px, -34px)` },
       { opacity: 1, transform: 'translate(0, -56px)' },
@@ -135,17 +135,23 @@ function halo(x, y, start) {
 }
 
 function leadWhale(fish, cues) {
-  // Reach the target just ahead of the whale, then turn before swimming on.
-  const frames = [{ opacity: 0, transform: 'translate(0, 66px)' }]
-  for (const [at, x, y] of cues) {
-    const side = x < 0 ? -1 : 1
-    const position = `translate(${side * 75 + x}px, ${y * 3}px)`
-    frames.push(
-      { offset: (at - .35) / ACT_SECONDS, opacity: 1, transform: position + ` scaleX(${-side})` },
-      { offset: at / ACT_SECONDS, opacity: 1, easing: 'ease-in-out', transform: position + ` scaleX(${side})` },
-    )
+  // Cross above or below the face. Turn the fish only at the edge.
+  const frames = []
+  function swim(at, x, y, direction, opacity = 1) {
+    frames.push({ offset: at / ACT_SECONDS, opacity,
+      transform: `translate(${x}px, ${y}px) scaleX(${fish ? direction : 1})` })
   }
-  frames.push({ opacity: 0, transform: 'translate(0, 66px)' })
+  const side = i => cues[i][1] < 0 ? -1 : 1
+  swim(0, 0, 66, -side(0), 0)
+  cues.forEach(([at, x, y], i) => {
+    const edge = side(i) * 75 + x
+    swim(at - .35, edge, y * 3, -side(i))
+    swim(at, edge, y * 3, side(i))
+    if (i + 1 < cues.length && side(i) !== side(i + 1)) {
+      swim((at + cues[i + 1][0] - .35) / 2, 0, i % 2 ? -68 : 66, side(i))
+    }
+  })
+  swim(ACT_SECONDS, 0, 66, side(cues.length - 1), 0)
   particle(fish ? 'fish' : 'light', 103, 150, fish ? 23 : 12, frames, ACT_SECONDS * 1000, 0, '', 'linear')
 }
 
@@ -178,7 +184,8 @@ function decorate(action) {
   if (action === 'land') spray('orb', 4, 0, 70)
 }
 
-function render({ action, state, line, clip, ai, reduced, motion: cues }) {
+function render({ action, state, line, clip, ai, reduced, motion: cues, learned }) {
+  desktop?.stage?.(action === 'rest', !!reduced)
   clearTimeout(hideTimer)
   clearInterval(motionTimer)
   performanceAnimation?.cancel()
@@ -186,15 +193,16 @@ function render({ action, state, line, clip, ai, reduced, motion: cues }) {
   effects.replaceChildren()
   root.dataset.action = action
   const text = line || TEXTS[state] || ''
-  root.setAttribute('aria-label', '知鲸桌面浮宠，' + (ACTS[action]?.label || text || '待机') + '。轻点互动，拖动移动')
+  root.setAttribute('aria-label', '知鲸桌面浮宠，' + (learned?.name || ACTS[action]?.label || text || '待机') + '。轻点互动，拖动移动')
   bubble.textContent = text
   bubble.hidden = !text
   bubble.classList.toggle('story', !!ai)
+  bubble.classList.toggle('performing', !!cues)
   if (text && action !== 'task' && action !== 'carry' && action !== 'voice') {
     hideTimer = setTimeout(() => { bubble.hidden = true; scheduleHitRegions() }, 4200)
   }
   const canAnimate = !reduced && state !== 'offline'
-  void playClip(canAnimate ? clip || 'idle' : null, !!ACTS[action])
+  void playClip(canAnimate ? clip || 'idle' : null, !!ACTS[action] || !!learned, learned)
   if (canAnimate) {
     decorate(action)
     if (cues) performMotion(action, cues)
@@ -225,7 +233,7 @@ function refresh() {
     render({ ...voiceFrame, reduced: motion.matches })
   } else if (payload) director.update({ ...payload, reduced: motion.matches })
 }
-desktop?.onVoice(({ phase, line }) => {
+desktop?.onVoice(({ phase, line, feedback }) => {
   clearTimeout(errorTimer)
   clearTimeout(micTimer)
   micPhase = phase
@@ -237,16 +245,17 @@ desktop?.onVoice(({ phase, line }) => {
   const labels = {
     starting: '准备中', standby: '等待「' + wakeWord + '」', recognizing: '语音识别中',
     thinking: '正在思考中', speaking: '说话中', listening: '正在听',
+    asking: '正在询问', confirming: '请说「确认」或「取消」',
     off: '语音已关 · 右键开启',
   }
   showMic(missed ? '未听清「' + wakeWord + '」' : labels[displayPhase], phase === 'off')
   if (missed) micTimer = setTimeout(() => showMic(labels.standby), 1800)
-  const error = (phase === 'off' || phase === 'standby') && line
-  const clip = error ? 'oops' : displayPhase === 'thinking' ? 'thinking'
+  const transient = (phase === 'off' || phase === 'standby') && line
+  const clip = transient ? feedback || 'oops' : ['thinking', 'asking', 'confirming'].includes(displayPhase) ? 'thinking'
     : phase === 'speaking' ? 'celebrating' : 'idle'
   voiceFrame = line ? { action: 'voice', line, clip } : null
   refresh()
-  if (error) errorTimer = setTimeout(() => { voiceFrame = null; refresh() }, 6500)
+  if (transient) errorTimer = setTimeout(() => { voiceFrame = null; refresh() }, 6500)
 })
 desktop?.onState(data => {
   if (!data) return

@@ -150,7 +150,7 @@ window.__ModuleLoader__.load({
       ['speechOffHint', '先在下方选择对话模型，再右键桌宠开启语音唤醒。', 'Choose a chat model below, then right-click the pet to enable voice wake.'],
       ['voiceAnswer', '对话模型', 'Chat model'],
       ['voiceMemory', '自动召回探索记忆', 'Recall exploration notes'],
-      ['voiceMemoryHint', '每次提问和追问自动将最多 5 条相关记忆的摘要和要点发给对话模型，无需确认。使用云端模型时，片段会上传。', 'Each question or follow-up sends excerpts from up to 5 relevant notes to the chat model without confirmation. Cloud models receive these excerpts online.'],
+      ['voiceMemoryHint', '每次提问最多发送 5 条相关记忆给对话模型。查天气时会记住你答复的城市或区县，可在记忆中忘掉。使用云端模型时，相关内容会上传。', 'Send up to 5 matching notes per question to the chat model. Weather queries can remember your city or district. Remove it in Memories. Cloud models receive this information online.'],
       ['appleVocabulary', 'Apple 听写提示词', 'Apple Dictation vocabulary'],
       ['hintOptional', '选填', 'Optional'],
       ['localAudio', '录音仅在本机识别', 'On-device recognition'],
@@ -193,6 +193,7 @@ window.__ModuleLoader__.load({
       ['memoryEmpty', '还没有记忆。探索目录后，点击「本机整理」生成记忆。', 'No memories yet. Explore a folder, then select “Sort locally”.'],
       ['memoryOriginLocal', '本机整理', 'Local distill'],
       ['memoryOriginAi', 'AI 蒸馏', 'AI distill'],
+      ['memoryOriginVoice', '语音确认', 'Confirmed by voice'],
       ['memoryOriginManual', '手写', 'Manual'],
       ['memoryForget', '忘掉', 'Forget'],
       ['memoryForgetConfirm', '真的要让知鲸忘掉「{title}」吗？', 'Really let KnowWhale forget “{title}”?'],
@@ -215,6 +216,21 @@ window.__ModuleLoader__.load({
       ['skillForget', '移除草稿', 'Remove draft'],
       ['skillForgetConfirm', '移除「{name}」这份草稿？已装进技能库的副本不会自动删除。', 'Remove the “{name}” draft? An already-installed copy stays in your skill library.'],
       ['activityTitle', '最近动态', 'Activity'],
+      ['motionsTitle', '已学动作', 'Learned moves'],
+      ['motionsIntro', '知鲸空闲时会随机表演这些动作。', 'KnowWhale picks from these moves while idle.'],
+      ['motionsUnavailable', '动作库暂时无法读取，请检查知鲸数据目录。', 'Cannot read the motion library. Check the KnowWhale data folder.'],
+      ['motionsEmpty', '还没学会新动作', 'No moves learned yet'],
+      ['motionsHow', '右键桌宠，开启语音唤醒后选择「现在提议一个新动作」。同意生图后，学会的动作会出现在这里。', 'Right-click the desktop pet, enable voice wake, then choose “Suggest a new move now”. Moves learned after your approval will appear here.'],
+      ['motionLearned', '{time} 学会', 'Learned {time}'],
+      ['motionPreview', '预览', 'Preview'],
+      ['motionPause', '暂停', 'Pause'],
+      ['motionFailed', '预览不可用', 'Preview unavailable'],
+      ['motionDelete', '删除', 'Delete'],
+      ['motionConfirm', '删除「{name}」？', 'Delete “{name}”?'],
+      ['motionWarning', '将删除动画文件并停止表演，保留豆包原图。', 'The animation will be deleted and will no longer play. The original Doubao image stays.'],
+      ['motionRemove', '确认删除', 'Confirm deletion'],
+      ['motionRemoved', '已删除「{name}」，豆包原图已保留。', 'Deleted “{name}”. The original Doubao image was kept.'],
+      ['motionMore', '查看更多动作', 'Show more moves'],
       ['usageTitle', 'Token 用量', 'Token usage'],
       ['usageByModel', '按模型统计', 'Usage by model'],
       ['usagePeriod', '统计周期', 'Time range'],
@@ -250,13 +266,13 @@ window.__ModuleLoader__.load({
       ['desktopActivity', '桌宠活跃度', 'Desktop pet activity'],
       ['desktopVoice', 'macOS 可右键桌宠开启语音唤醒。说「{word}」开始聊天，说「休息吧」结束对话。右键关闭后释放麦克风。', 'On macOS, right-click the desktop pet to enable voice wake. Say “{word}” to chat and “休息吧” to end the conversation. Right-click to turn off the microphone.'],
       ['desktopReload', '重启 DSH 后可设置桌宠活跃度和小剧场。', 'Restart DSH to configure pet activity and stories.'],
-      ['desktopActivityHint', '空闲时轻点逗它玩，拖动可换位置。安静模式关闭自主小动作。', 'Tap to play while idle, or drag to move. Quiet mode turns off spontaneous play.'],
+      ['desktopActivityHint', '空闲时知鲸会自己编排动作和特效。轻点逗它玩，拖动可换位置。安静模式关闭自主表演。', 'KnowWhale choreographs its own moves and effects while idle. Tap to play or drag to move. Quiet mode stops spontaneous play.'],
       ['activityLively', '活泼', 'Lively'],
       ['activityRelaxed', '悠闲', 'Relaxed'],
       ['activityQuiet', '安静', 'Quiet'],
       ['desktopModel', '桌宠小剧场', 'Pet stories'],
-      ['desktopRandom', '随机动作', 'Random actions'],
-      ['desktopModelHint', '空闲时编排动作和台词。模型不可用时播放随机动作。', 'Plans actions and lines while idle. Random actions continue if unavailable.'],
+      ['desktopRandom', '本机编排', 'Local choreography'],
+      ['desktopModelHint', '默认由本机设计动作和特效，不消耗 Token。选择模型后，它会根据台词设计动作，缺少的部分由本机补上。', 'Local choreography uses no tokens. A selected model can match moves and effects to dialogue. Missing choreography is filled in locally.'],
       ['profiles', '模型配置', 'Models'],
       ['saveProfile', '保存', 'Save'],
       ['roles', '模型分配', 'Model assignments'],
@@ -417,6 +433,27 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
 .dyx-toolbar .dyx-btn { color: var(--blue); }
 .dyx-toolbar .dyx-tabs { max-width: 100%; flex-wrap: wrap; row-gap: 0; }
 .dyx-toolbar .dyx-tab { white-space: nowrap; }
+.dyx-motion-list { list-style: none; margin: 0; padding: 0; }
+.dyx-motion { display: grid; grid-template-columns: 126px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.dyx-motion-art { display: grid; place-items: center; overflow: hidden; border-radius: 14px; height: 108px; color: var(--muted); background: radial-gradient(ellipse at 50% 90%, #67cddd29, transparent 68%), var(--tint); font-size: 12px; }
+.dyx-motion-art video { display: block; width: 100%; height: 108px; object-fit: cover; object-position: 50% 50%; }
+.dyx-motion.is-playing .dyx-motion-art { box-shadow: inset 0 0 0 1.5px var(--blue); }
+.dyx-motion strong { font-size: 15px; font-weight: 600; }
+.dyx-motion small { display: block; margin-top: 5px; color: var(--muted); font-size: 13px; }
+.dyx-motion-buttons { display: flex; gap: 10px; align-items: center; }
+.dyx-motion-buttons .dyx-btn { color: var(--blue); }
+.dyx-motion-buttons .dyx-mini { min-width: 68px; }
+.dyx-motion-buttons .dyx-remove, .dyx-motion-buttons .dyx-remove:hover:not(:disabled) { background: #c43939; color: white; border-color: transparent; }
+.dyx-motion-buttons .is-danger:hover:not(:disabled) { color: var(--dsw-alias-state-error-primary, #c43939); }
+.dyx-motion-empty { text-align: center; padding: 36px 0; }
+.dyx-motion-empty svg { margin: 0 auto 12px; color: var(--blue); }
+.dyx-motion-empty p { max-width: 420px; margin: 8px auto 0; }
+@container (max-width: 600px) {
+  .dyx-motion { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; }
+  .dyx-motion-art { grid-row: 1 / 3; height: 96px; }
+  .dyx-motion-art video { height: 96px; }
+  .dyx-motion-buttons { grid-column: 2; gap: 4px; flex-wrap: wrap; }
+}
 .dyx-usage { font-variant-numeric: tabular-nums; }
 .dyx-usage-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 20px 0 14px; }
 .dyx-usage-head h2 { font-size: 16px; margin: 0 auto 0 0; font-weight: 620; }
@@ -868,7 +905,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
     }
 
     function originLabel(t, origin) {
-      return t(origin === 'ai' ? 'memoryOriginAi' : origin === 'manual' ? 'memoryOriginManual' : 'memoryOriginLocal');
+      return t(origin === 'voice' ? 'memoryOriginVoice' : origin === 'ai' ? 'memoryOriginAi' : origin === 'manual' ? 'memoryOriginManual' : 'memoryOriginLocal');
     }
 
     const petAssetCache = {
@@ -1142,6 +1179,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       shield: 'M12 2Q8 5 3.5 5v6Q4 18 12 22q8-4 8.5-11V5Q16 5 12 2z M8.5 11.5l2.5 2.6 5-5',
       plus: 'M12 5v14M5 12h14',
       trash: 'M3 6h18M9 6V3h6v3m4 0-1 14a2 2 0 0 1-2 1H8a2 2 0 0 1-2-1L5 6m5 4v7m4-7v7',
+      play: 'M6 4v16l14-8z',
+      pause: 'M8 5v14M16 5v14',
+      film: 'M3 5h18v15H3z M3 10h18 M7 5l3 5m3-5 3 5',
       down: 'm6 9 6 6 6-6',
       back: 'm10 5-7 7 7 7M3 12h18',
       close: 'm6 6 12 12M6 18 18 6',
@@ -1635,6 +1675,78 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
       );
     }
 
+    function MotionRow({ t, item, playing, confirming, busy, play, confirm, remove }) {
+      const video = useRef(null);
+      const [url, setUrl] = useState('');
+      const [failed, setFailed] = useState(false);
+      useEffect(() => {
+        const controller = new AbortController();
+        let objectURL;
+        (async () => {
+          const response = await fetch(API_BASE + '/motions/' + encodeURIComponent(item.id), {
+            credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
+          });
+          if (!response.ok) throw Error('preview unavailable');
+          const blob = await response.blob();
+          if (controller.signal.aborted) return;
+          objectURL = URL.createObjectURL(blob);
+          setUrl(objectURL);
+        })().catch(() => { if (!controller.signal.aborted) setFailed(true); });
+        return () => {
+          controller.abort();
+          if (objectURL) URL.revokeObjectURL(objectURL);
+        };
+      }, [item.id]);
+      useEffect(() => {
+        const node = video.current;
+        if (!node) return;
+        if (!playing) { node.pause(); return; }
+        let active = true;
+        node.play().catch(() => { if (active) setFailed(true); });
+        return () => { active = false; node.pause(); };
+      }, [playing, url]);
+
+      const label = t(playing ? 'motionPause' : 'motionPreview');
+      return h('li', { className: cx('dyx-motion', playing && !failed && 'is-playing') },
+        h('div', { className: 'dyx-motion-art' }, failed ? t('motionFailed') : url
+          ? h('video', { ref: video, src: url, muted: true, playsInline: true, preload: 'auto',
+              'aria-label': item.name, onEnded: () => play(null), onError: () => setFailed(true) })
+          : '…'),
+        h('div', null,
+          h('strong', null, confirming ? t('motionConfirm', { name: item.name }) : item.name),
+          h('small', null, confirming ? t('motionWarning') : t('motionLearned', { time: formatTime(item.learnedAt) }))),
+        confirming ? h('div', { key: 'confirm', className: 'dyx-motion-buttons',
+          onKeyDown: event => { if (event.key === 'Escape' && !busy) confirm(null); } },
+          h('button', { type: 'button', className: 'dyx-btn is-small dyx-remove', disabled: busy,
+            onClick: () => remove(item) }, t('motionRemove')),
+          h('button', { type: 'button', className: 'dyx-mini', autoFocus: true, disabled: busy,
+            onClick: () => confirm(null) }, t('cancel')))
+        : h('div', { className: 'dyx-motion-buttons' },
+          h('button', { type: 'button', className: 'dyx-btn is-small', disabled: !url || failed,
+            'aria-label': label + ' ' + item.name, onClick: () => play(playing ? null : item.id) },
+            icon(playing ? 'pause' : 'play', 15), label),
+          h('button', { type: 'button', className: 'dyx-mini is-danger', disabled: busy,
+            'aria-label': t('motionDelete') + ' ' + item.name,
+            onClick: () => { play(null); confirm(item.id); } }, icon('trash'), t('motionDelete')))
+      );
+    }
+
+    function MotionLibrary({ t, items, unavailable, busy, remove }) {
+      const [playing, play] = useState(null);
+      const [confirming, confirm] = useState(null);
+      const [limit, setLimit] = useState(6);
+      if (unavailable) return h('div', { className: 'dyx-empty', role: 'alert' }, t('motionsUnavailable'));
+      if (!items.length) return h('div', { className: 'dyx-motion-empty' }, icon('film', 32),
+        h('strong', null, t('motionsEmpty')), h('p', { className: 'dyx-section-sub' }, t('motionsHow')));
+      return h('section', { 'aria-label': t('motionsTitle') },
+        h('p', { className: 'dyx-section-sub' }, t('motionsIntro')),
+        h('ul', { className: 'dyx-motion-list' }, items.slice(0, limit).map(item =>
+          h(MotionRow, { key: item.id, t, item, busy, remove, play, confirm,
+            playing: item.id === playing, confirming: item.id === confirming }))),
+        limit < items.length ? h('button', { type: 'button', className: 'dyx-link',
+          onClick: () => setLimit(n => n + 6) }, t('motionMore')) : null);
+    }
+
     function FishPage(props) {
       const t = props.t;
       const [state, setState] = useState(null);
@@ -1866,6 +1978,7 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
         ['roots', 'folder', 'rootsTitle'],
         ['memory', 'book', 'memoryTitle'],
         ['skills', 'box', 'skillTitle'],
+        ...(Array.isArray(state.motions) ? [['motions', 'film', 'motionsTitle']] : []),
         ...(state.tokenUsage ? [['usage', 'usage', 'usageTitle']] : []),
         ['activity', 'activity', 'activityTitle'],
       ];
@@ -2312,7 +2425,8 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
                 tabs.map(([id, name, label]) => h('button', {
                   type: 'button', key: id, className: 'dyx-tab', 'aria-pressed': tab === id,
                   onClick: () => setTab(id),
-                }, icon(name, 17), t(label), id === 'roots' ? h('span', { className: 'dyx-count' }, roots.length) : null))
+                }, icon(name, 17), t(label), ['roots', 'motions'].includes(id)
+                  ? h('span', { className: 'dyx-count' }, id === 'roots' ? roots.length : state.motions.length) : null))
               ),
               tab === 'roots' && roots.length > 0
                 ? h('button', { type: 'button', className: 'dyx-btn is-small', 'aria-expanded': adding,
@@ -2321,6 +2435,9 @@ body[data-ds-dark-theme] .dyx-sea { opacity: .42; }
                 : null
             ),
             tab === 'usage' && state.tokenUsage ? h(TokenUsage, { usage: state.tokenUsage, t })
+              : tab === 'motions' ? h(MotionLibrary, { t, items: state.motions || [], busy,
+                  unavailable: state.motionLibraryUnavailable || !state.motions,
+                  remove: item => execute('removeMotion', { id: item.id }, () => t('motionRemoved', { name: item.name })) })
               : tab === 'roots' ? renderRoots() : tab === 'activity' ? renderLog() : renderLibrary(tab === 'memory')
           )
         )

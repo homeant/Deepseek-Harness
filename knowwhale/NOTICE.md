@@ -23,3 +23,7 @@ Asset sources and adaptations
 dsh-pet's own README states: **code is MIT; assets may not be used commercially; derivative works published through public channels must credit dsh-pet at the link above.** The MIT license in this repository applies to the plugin's code only, not to these dsh-pet assets. If you redistribute or publish this bundle, keep this notice and follow the upstream asset terms.
 
 The plugin's code (index, client UI, exploration and distillation logic, tests, and locale strings) is original to this project.
+
+## City and district names
+
+[lib/areas/cities.json](lib/areas/cities.json) groups province, city and district names from [@vant/area-data 2.2.0](https://www.npmjs.com/package/@vant/area-data/v/2.2.0) for offline matching. The package code and administrative codes are omitted. See the [MIT license and attribution](lib/areas/LICENSE).

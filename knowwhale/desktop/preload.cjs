@@ -3,9 +3,10 @@ require('./microphone.cjs')
 
 contextBridge.exposeInMainWorld('dyxDesktop', {
   voiceSupported: process.platform === 'darwin',
+  stage(rest, reduced) { ipcRenderer.send('pet-stage', rest, reduced) },
   requestPlan(last) { return ipcRenderer.invoke('pet-story', last) },
   onVoice(callback) {
-    const listener = (_event, { phase, line }) => callback({ phase, line })
+    const listener = (_event, { phase, line, feedback }) => callback({ phase, line, feedback })
     ipcRenderer.on('pet-voice', listener)
     return () => ipcRenderer.removeListener('pet-voice', listener)
   },

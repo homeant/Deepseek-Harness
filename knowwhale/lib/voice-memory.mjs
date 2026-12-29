@@ -75,7 +75,7 @@ export function voiceMemories(question, memories) {
 
   const matches = []
   for (const memory of memories) {
-    if (typeof memory?.title !== 'string') continue
+    if (typeof memory?.title !== 'string' || (recent && memory.origin === 'voice')) continue
     const summary = typeof memory.summary === 'string' ? memory.summary : ''
     const details = (Array.isArray(memory.points) ? memory.points : [])
       .filter(point => typeof point === 'string' && !point.startsWith('这轮翻到的文件：'))

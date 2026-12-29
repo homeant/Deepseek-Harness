@@ -8,7 +8,9 @@ import { discoverOutputs, outputModels, playOutput, prepareProvider, previewLine
 import { normalizeHints, transcribeSpeech } from './recognition.mjs'
 import { legacyExplorer, migrateDirectory, migrateReference, migrateState } from './migration.mjs'
 import { voiceMemories } from './voice-memory.mjs'
+import { residenceKey, weatherTurn, asksForCity, cityPrompt } from './voice-weather.mjs'
 import { loadUsage, recordUsage, usageSnapshot } from './token-usage.mjs'
+import { MotionStudio } from './doubao/studio.mjs'
 import { planStory } from '../desktop/planner.mjs'
 import {
   checkFetchUrl,
@@ -279,6 +281,11 @@ export function skillSignature(skill) {
   }), 16)
 }
 
+// Keep the confirmed residence visible and removable even after many explorations.
+function memoryOrder(a, b) {
+  return Number(b.key === residenceKey) - Number(a.key === residenceKey) || (b.updatedAt || 0) - (a.updatedAt || 0)
+}
+
 function renderMemoryBook(state) {
   const lines = [
     '# 知鲸的探路记忆',
@@ -292,7 +299,7 @@ function renderMemoryBook(state) {
   }
   for (const memory of memories) {
     lines.push(`## ${oneLine(memory.title, 120)}`, '')
-    lines.push(`- 整理时间：${new Date(memory.updatedAt || memory.createdAt || Date.now()).toISOString()} · 方式：${memory.origin === 'ai' ? 'AI 蒸馏' : memory.origin === 'manual' ? '手写' : '本机整理'}`, '')
+    lines.push(`- 整理时间：${new Date(memory.updatedAt || memory.createdAt || Date.now()).toISOString()} · 方式：${memory.origin === 'ai' ? 'AI 蒸馏' : memory.origin === 'voice' ? '语音确认' : memory.origin === 'manual' ? '手写' : '本机整理'}`, '')
     if (memory.summary) lines.push(oneLine(memory.summary, 700), '')
     for (const point of memory.points || []) lines.push(`- ${oneLine(point, 500)}`)
     if (memory.points?.length) lines.push('')
@@ -348,6 +355,7 @@ export class ExplorerService {
     if (config.intervalMin !== undefined) configDefaults.intervalMin = config.intervalMin
     if (config.maxFilesPerExplore !== undefined) configDefaults.maxFilesPerExplore = config.maxFilesPerExplore
     this.configDefaults = configDefaults
+    this.studio = new MotionStudio(this.dataDir, this.clock)
     this.ready = this._init()
   }
 
@@ -355,6 +363,10 @@ export class ExplorerService {
     const moved = this.previousDir && await migrateDirectory(this.previousDir, this.dataDir, true)
     await fsp.mkdir(this.dataDir, { recursive: true, mode: 0o700 })
     await fsp.mkdir(path.join(this.dataDir, 'skills'), { recursive: true, mode: 0o700 })
+    await this.studio.load().catch(() => {
+      this.studio.disabled = true
+      this.logger?.warn?.('[knowwhale] 动作索引读取失败，已暂停新动作创作。')
+    })
     const settingsBase = sanitizeSettings({ ...DEFAULT_SETTINGS, ...this.configDefaults })
     let loaded = null
     try {
@@ -567,6 +579,24 @@ export class ExplorerService {
     }
   }
 
+  async _rememberCity(city) {
+    const now = this.clock()
+    const notes = this.state.memories
+    const old = notes.find(item => item.key === residenceKey)
+    const summary = '现居地：' + city
+    if (old?.summary === summary) return
+    const entry = old ?? {
+      id: newId('memory'), key: residenceKey, origin: 'voice', title: '我的现居地',
+      createdAt: now, points: [], sources: [],
+    }
+    entry.summary = summary
+    entry.updatedAt = now
+    if (!old) notes.unshift(entry)
+    this._trimCollections()
+    await this.save()
+    await this._writeMemoryBook()
+  }
+
   async desktopTurn(input, signal) {
     await this.ready
     const settings = this.state.settings
@@ -574,6 +604,25 @@ export class ExplorerService {
     const voice = purpose === 'voice'
     const solo = purpose === 'chatter'
     if (!['desktop', 'both'].includes(settings.petDisplay)) throw badRequest('桌面浮窗未开启。')
+    if (purpose === 'motionOffer' || purpose === 'motionAnswer') {
+      if (this.busy || this._petState().state !== 'idle' || this.voiceApprovalPending || this.voiceApproval ||
+          settings.desktopActivity === 'quiet' || settings.speech === 'silent' ||
+          !parseModelKey(expectedModel) || expectedModel !== settings.voiceModel) throw badRequest('目前不能创作动作。')
+      const deadline = combineSignals(signal, this.lifetime.signal, this.petRequests.signal,
+        AbortSignal.timeout(purpose === 'motionOffer' ? 10000 : 330000))
+      return purpose === 'motionOffer' ? this.studio.offer(expectedModel, input.manual === true, deadline)
+        : this.studio.answer(input, deadline)
+    }
+    if (purpose === 'voiceApproval') {
+      signal?.throwIfAborted()
+      const request = this.voiceApproval
+      if (!request || expectedModel !== settings.voiceModel || request.id !== input.id
+          || request.conversation !== input.conversation || !['allow', 'reject', 'manual'].includes(input.answer)) {
+        throw badRequest('语音确认已失效或答复无效。')
+      }
+      request.finish(input.answer)
+      return true
+    }
     if (purpose === 'speaker' || purpose === 'outputModel') {
       const { speechOutput } = settings
       if (expectedModel !== speechOutput) throw badRequest('请刷新播报设置。')
@@ -619,13 +668,35 @@ export class ExplorerService {
       if (selection.kind === 'dsh' && !await withCatalogTimeout(this.services.llm().isModelInCatalog(selection.provider, selection.model))) {
         throw badRequest('语音对话模型不可用。')
       }
-      return this.services.voiceTurn({
-        question, conversation, selection, personality: settings.personality,
-        memories: settings.voiceMemory ? voiceMemories(question, this.state.memories) : null,
+      requestSignal.throwIfAborted()
+      const pending = this.pendingWeather
+      this.pendingWeather = null
+      const answering = pending?.conversation === conversation && pending.expires > this.clock()
+      if (settings.voiceMemory !== this.state.settings.voiceMemory) throw badRequest('语音记忆设置已更改，请重新提问。')
+      const plan = settings.voiceMemory ? weatherTurn(question, this.state.memories, answering) : {}
+      if (plan.city === null && answering) {
+        this.pendingWeather = { ...pending, once: pending.once || plan.once }
+        return '这个地名有重名，请再说一下所属城市和区县。'
+      }
+      if (answering && pending.once) plan.save = undefined
+      if (plan.save) await this._rememberCity(plan.save)
+      const memories = !settings.voiceMemory ? null
+        : plan.weather || plan.save ? [] : voiceMemories(question, this.state.memories)
+      const reply = await this.services.voiceTurn({
+        question, conversation, selection, personality: settings.personality, memories,
+        weather: plan.weather, needsCity: plan.needsCity, city: plan.city, savedCity: Boolean(plan.save),
         directory: this.dataDir, signal: requestSignal,
         onUsage: samples => this._recordUsage('voice', samples),
-        onApproval: pending => { this.voiceApprovalPending = pending },
+        onApproval: (pending, request) => {
+          this.voiceApprovalPending = pending
+          this.voiceApproval = request
+        },
       })
+      if (plan.needsCity && asksForCity(reply) && !requestSignal.aborted && this.state.settings.voiceMemory) {
+        this.pendingWeather = { conversation, expires: this.clock() + 90000 }
+        return cityPrompt
+      }
+      return reply
     }
     const generate = (system, prompt, limit) =>
       this._callModel(this.services.llm?.(), selection, purpose, system, prompt, requestSignal, limit)
@@ -715,12 +786,14 @@ export class ExplorerService {
         .some(field => this.state.settings[field] !== next[field])) {
       this.petRequests.abort()
       this.petRequests = new AbortController()
+      this.studio.pending = null
       this.petRevision++
     }
     if (recognizers.some(field => next[field] !== this.state.settings[field])) {
       this.recognitionRequests.abort()
       this.recognitionRequests = new AbortController()
     }
+    if (next.voiceMemory !== this.state.settings.voiceMemory || next.voiceModel !== this.state.settings.voiceModel) this.pendingWeather = null
     if (next.speechOutput !== this.state.settings.speechOutput) this.playing?.abort()
     this.state.settings = next
     this._log('settings', outputChanged ? '语音输出设置已更新。'
@@ -818,7 +891,7 @@ export class ExplorerService {
       .sort((a, b) => (b[1].exploredAt || 0) - (a[1].exploredAt || 0))
     const recent = exploredFiles.slice(0, 10).map(([absPath, record]) => this._fileView(absPath, record, rootsById))
     const memories = [...this.state.memories]
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .sort(memoryOrder)
       .slice(0, 40)
       .map(memory => this._publicMemory(memory))
     const skills = [...this.state.skills]
@@ -834,6 +907,8 @@ export class ExplorerService {
       settings: { ...this.state.settings },
       recognizers: this.services.availableRecognizers?.(),
       outputModels: this.outputModels(),
+      motions: this.studio.items.slice().reverse().map(item => ({ ...item })),
+      motionLibraryUnavailable: Boolean(this.studio.disabled),
       memories,
       skills,
       recent,
@@ -855,6 +930,12 @@ export class ExplorerService {
       pet: this._petState(now),
       desktop: this._desktopStatus(),
     }
+  }
+
+  async removeMotion(id) {
+    await this.ready
+    if (this.studio.disabled || !await this.studio.remove(id)) throw badRequest('未找到这个已学动作，请刷新列表。')
+    return { removed: true }
   }
 
   async getPetSnapshot() {
@@ -1177,7 +1258,7 @@ export class ExplorerService {
 
   _trimCollections() {
     if (this.state.memories.length > MAX_MEMORIES) {
-      this.state.memories.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      this.state.memories.sort(memoryOrder)
       this.state.memories.splice(MAX_MEMORIES)
     }
     if (this.state.skills.length > MAX_SKILLS) {

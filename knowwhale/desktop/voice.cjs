@@ -26,6 +26,15 @@ function chat(question, conversation, config, signal) {
   return config.request('voice', config.key, { question, conversation }, signal)
 }
 
+function approvalAnswer(text) {
+  const words = text.trim().replace(/[\s，。！？、,.!?]/gu, '')
+  if (/^(?:确认|確認|同意|允许|允許|确认执行|確認執行)$/.test(words)) return 'allow'
+  if (/^(?:取消|拒绝|拒絕|不同意|不允许|不允許|不确认|不要|不用了|别执行)$/.test(words)) return 'reject'
+  if (/^(?:手动确认|手動確認|转手动|轉手動)$/.test(words)) return 'manual'
+}
+
+const manualLine = '请到 DSH 的「知鲸语音」会话确认工具请求'
+
 async function speak(line, signal, speaker, config) {
   if (!/^(?:local|provider|dsh):/.test(speaker)) throw new Error('Invalid speech output')
   await config.request('synthesize', speaker, { text: line }, signal)
@@ -43,24 +52,136 @@ class VoiceSession {
     this.phase = 'starting'
   }
 
-  show(phase, line = '') {
+  show(phase, line = '', feedback) {
     if (this.controller.signal.aborted) return
+    this.hearing = false
     this.phase = phase
-    this.notify({ phase, line })
+    this.notify({ phase, line, feedback })
   }
 
-  standby(line = '') {
+  standby(line = '', feedback) {
+    this.clearApproval()
     clearTimeout(this.timer)
     this.conversation = null
-    this.show('standby', line)
+    this.show('standby', line, feedback)
+  }
+
+  propose(idea) {
+    if (this.phase !== 'standby' || !this.speaker || this.hearing || this.check) return Promise.resolve(false)
+    return new Promise(resolve => {
+      const controller = new AbortController()
+      const task = this.confirmation = {
+        ...idea, controller, decide: resolve,
+        signal: AbortSignal.any([controller.signal, this.controller.signal]),
+      }
+      void this.askApproval(task)
+    })
+  }
+
+  cancelProposal() {
+    if (this.confirmation?.decide) this.standby()
   }
 
   approval(pending) {
-    if (pending && this.phase === 'thinking') this.show('approval', '请到 DSH 的「知鲸语音」会话确认工具请求')
-    else if (!pending && this.phase === 'approval') this.show('thinking', '我在处理啦…')
+    // An empty DSH tool poll is unrelated to a local motion question.
+    if (this.confirmation?.decide) {
+      if (pending) this.cancelProposal()
+      return
+    }
+    if (!pending) {
+      if (this.confirmation || this.phase === 'approval') {
+        this.clearApproval()
+        this.show('thinking', '我在处理啦…')
+      }
+      return
+    }
+    if (!this.confirmation && !['thinking', 'approval'].includes(this.phase)) return
+    if (pending === true) {
+      if (this.phase === 'approval' && !this.confirmation) return
+      this.clearApproval()
+      this.show('approval', manualLine)
+      if (this.speaker && this.conversation) {
+        this.manualNotice = new AbortController()
+        void this.io.speak(manualLine, this.manualNotice.signal, this.speaker, this.config).catch(() => {})
+      }
+      return
+    }
+    if (!pending.id || pending.conversation !== this.conversation || !this.conversation
+        || this.confirmation?.id === pending.id) return
+    this.clearApproval()
+    const controller = new AbortController()
+    const task = this.confirmation = {
+      id: pending.id, conversation: pending.conversation, controller,
+      line: pending.line, signal: AbortSignal.any([controller.signal, this.controller.signal]),
+    }
+    void this.askApproval(task)
+  }
+
+  clearApproval() {
+    this.manualNotice?.abort()
+    this.manualNotice = null
+    const task = this.confirmation
+    this.confirmation = null
+    if (!task) return
+    clearTimeout(task.timer)
+    task.controller.abort()
+    task.decide?.(false)
+  }
+
+  async askApproval(task) {
+    const line = task.line + '请说确认或取消。'
+    this.show('asking', line)
+    try {
+      await this.io.speak(line, task.signal, this.speaker, this.config)
+      if (task.signal.aborted) return
+      this.show('confirming', line)
+      task.timer = setTimeout(() => void this.answerApproval(task, 'manual'), 15000)
+    } catch {
+      await this.answerApproval(task, 'manual')
+    }
+  }
+
+  async hearApproval(samples, task) {
+    this.show('recognizing', '正在听你的答复…')
+    try {
+      const text = await this.io.transcribe(samples, task.signal, this.config, false)
+      if (task.signal.aborted || task.sent) return
+      if (interpret(text, true, this.config.wakeWord)?.type === 'off') return this.stop()
+      const answer = task.decide && /[?？]/u.test(text) ? undefined
+        : task.decide && /^可以[。！!，,\s]*$/u.test(text.trim()) ? 'allow' : approvalAnswer(text)
+      if (!answer && !task.retried) {
+        task.retried = true
+        this.show('confirming', '没听清，请只说「确认」或「取消」。')
+        return
+      }
+      await this.answerApproval(task, answer || 'manual')
+    } catch {
+      await this.answerApproval(task, 'manual')
+    }
+  }
+
+  async answerApproval(task, answer) {
+    if (task.signal.aborted || task.sent) return
+    task.sent = true
+    clearTimeout(task.timer)
+    if (task.decide) {
+      task.decide(answer === 'allow')
+      this.standby(answer === 'allow' ? '好，我去画这一次！' : '这次不画啦。', answer === 'allow' ? 'thinking' : 'idle')
+      return
+    }
+    if (answer === 'manual') this.show('approval', manualLine)
+    else this.show('thinking', answer === 'allow' ? '正在确认这一次请求…' : '正在取消这一次请求…')
+    try {
+      await this.config.request('voiceApproval', this.config.key, {
+        id: task.id, conversation: task.conversation, answer,
+      }, task.signal)
+    } catch {
+      if (!task.signal.aborted) this.show('approval', manualLine)
+    }
   }
 
   started() {
+    if (this.phase === 'standby') this.hearing = true
     // A follow-up can start just before the 15 s deadline. Let it finish.
     if (this.phase !== 'listening') return
     clearTimeout(this.timer)
@@ -69,6 +190,7 @@ class VoiceSession {
 
   stop(line = '') {
     if (this.controller.signal.aborted) return
+    this.clearApproval()
     clearTimeout(this.timer)
     this.controller.abort()
     this.phase = 'off'
@@ -98,8 +220,9 @@ class VoiceSession {
 
   async receive(samples) {
     const awake = this.phase === 'listening'
-    if (!awake && this.phase !== 'standby') return
     if (!(samples instanceof Int16Array) || !samples.length || samples.length > 16000 * 20) return
+    if (this.phase === 'confirming' && this.confirmation) return this.hearApproval(samples, this.confirmation)
+    if (!awake && this.phase !== 'standby') return
     this.check?.abort()
     this.check = null
     const { signal } = this.controller
@@ -129,6 +252,7 @@ class VoiceSession {
         const deadline = AbortSignal.any([signal, AbortSignal.timeout(125000)])
         this.conversation ??= randomUUID()
         reply = await this.io.chat(intent.question, this.conversation, this.config, deadline)
+        this.clearApproval()
         if (signal.aborted) return
       }
       failure = this.speaker?.startsWith('dsh:') ? '播报失败，请检查 DSH 语音朗读和 ffplay'
@@ -147,4 +271,4 @@ class VoiceSession {
   }
 }
 
-module.exports = { VoiceSession, whisperPaths, transcribe, interpret, chat, wav, speak }
+module.exports = { VoiceSession, whisperPaths, transcribe, interpret, approvalAnswer, chat, wav, speak }

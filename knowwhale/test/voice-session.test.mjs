@@ -200,3 +200,150 @@ test('voice usage counts each tool step and retry once, excluding unrelated sess
   assert.equal(rows[1].byPurpose.voice.total, 40)
   assert.doesNotMatch(JSON.stringify(service.state.tokenUsage), /私密|conversation|content|reasoning/)
 })
+
+test('weather clarification and city reply stay in one DSH session and recall only the saved city on the next wake', async t => {
+  const { agent, pending, prompts, run, directory } = await harness(t)
+  const service = new ExplorerService({
+    dataDir: directory, scheduler: false,
+    services: { voiceTurn: run, llm: () => ({ isModelInCatalog: () => true }) },
+  })
+  t.after(() => service.dispose())
+  const expectedModel = 'dsh:ark/deepseek'
+  await service.updateSettings({ petDisplay: 'desktop', voiceModel: expectedModel })
+  service.state.memories.push({ title: '用户资料', summary: '籍贯：广州市，曾在深圳工作。' })
+  const snapshots = []
+  agent.whenIdle = async () => {
+    snapshots.push({ prompt: pending.get('knowwhale-voice').text, city: pending.get('knowwhale-voice-city') })
+    assert.equal(pending.get('knowwhale-voice-memory'), undefined)
+  }
+  const ask = (question, n = 1) => service.desktopTurn({
+    purpose: 'voice', question, conversation: String(n).repeat(36), expectedModel,
+  })
+  assert.match(await ask('明天天气怎么样？'), /哪个城市或区县/)
+  assert.equal(snapshots[0].city, undefined)
+  await ask('我现在住在杭州')
+  assert.equal(prompts[0].sessionId, prompts[1].sessionId)
+  assert.match(snapshots[1].prompt, /继续查询原问题/)
+  assert.match(snapshots[1].city.text, /浙江省杭州市/)
+  assert.equal(snapshots[1].city.interpolate, false)
+  await ask('明天天气怎么样？', 2)
+  assert.notEqual(prompts[1].sessionId, prompts[2].sessionId)
+  assert.match(snapshots[2].city.text, /杭州市/)
+  assert.doesNotMatch(JSON.stringify(snapshots), /广州市|深圳/)
+  await ask('明天上海天气怎么样？', 3)
+  assert.equal(snapshots[3].city, undefined)
+  await service.updateSettings({ voiceMemory: false })
+  await ask('明天天气怎么样？', 4)
+  assert.equal(snapshots[4].city, undefined)
+  assert.equal(pending.size, 0)
+})
+
+test('voice confirmation follows one tool call through the authenticated desktop channel', async t => {
+  const { createServer } = await import('node:http')
+  const { makeDesktopStateHandler } = await import('../index.js')
+  const { default: { VoiceSession, chat } } = await import('../desktop/voice.cjs')
+  const { directory, agent, pending, api, run, emit } = await harness(t)
+  const service = new ExplorerService({
+    dataDir: directory, scheduler: false,
+    services: { voiceTurn: run, llm: () => ({ isModelInCatalog: () => true }) },
+  })
+  t.after(() => service.dispose())
+  const key = 'dsh:ark/deepseek'
+  await service.updateSettings({ petDisplay: 'desktop', voiceModel: key })
+  const server = createServer(makeDesktopStateHandler(service, { token: 'pet' }))
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port + '/?token=pet'
+  const post = body => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const outcomes = []
+  const waiting = Promise.withResolvers()
+  api.sessionController.prompt = async () => { emit('turn/start', {}) }
+  agent.whenIdle = async () => {
+    const signal = new AbortController().signal
+    const exec = { agent, name: 'knowwhale', callId: 'private-call-id', signal,
+      arguments: { action: 'doubao_image', image_op: 'generate', pet_reference: true, prompt: 'private-prompt' } }
+    const gate = await pending.get('tools/pre-execute')(exec, async () => ({ kind: 'allow' }))
+    assert.equal(gate.kind, 'ask')
+    emit('approval/asked', { id: 'private-audit-id' })
+    const result = pending.get('approval/request')({
+      agent, signal, toolName: exec.name, callId: exec.callId, reason: gate.reason,
+    }, () => assert.fail('unexpected manual confirmation'))
+    await Promise.resolve()
+    waiting.resolve()
+    outcomes.push(await result)
+    emit('approval/decided', { id: 'private-audit-id' })
+    emit('assistant/message', { message: { content: [{ type: 'text', text: '收到' }] } })
+    emit('turn/end', { reason: { kind: 'completed' } })
+  }
+  const lines = ['DeepSeek，画张图', '确认。']
+  const spoken = []
+  const session = new VoiceSession({
+    key, request: async (purpose, expectedModel, payload) => {
+      const res = await post({ purpose, expectedModel, ...payload })
+      assert.equal(res.status, 200)
+      return (await res.json()).result
+    },
+  }, () => {}, { transcribe: async () => lines.shift(), chat, speak: async line => { spoken.push(line) } })
+  t.after(() => session.stop())
+  session.standby()
+  const samples = new Int16Array(16000)
+  const turn = session.receive(samples)
+  await waiting.promise
+  const snapshot = await (await fetch(url)).json()
+  const prompt = snapshot.voiceApproval
+  assert.match(prompt.line, /三视图.*额度/)
+  assert.doesNotMatch(JSON.stringify(snapshot), /private-|finish/)
+  const payload = { purpose: 'voiceApproval', expectedModel: key, id: prompt.id, conversation: prompt.conversation, answer: 'allow' }
+  for (const patch of [{ id: 'wrong' }, { conversation: 'foreign' }, { expectedModel: 'other' }, { answer: 'always' }]) {
+    assert.equal((await post({ ...payload, ...patch })).status, 400)
+  }
+  session.approval(prompt)
+  session.approval(prompt)
+  await Promise.resolve()
+  assert.equal(session.phase, 'confirming')
+  await session.receive(samples)
+  await turn
+  assert.deepEqual(outcomes, ['allowed-once'])
+  assert.equal(spoken.length, 2)
+  assert.match(spoken[0], /豆包.*确认或取消/)
+  assert.equal(spoken[1], '收到')
+  assert.equal(session.phase, 'listening')
+  assert.equal((await post(payload)).status, 400)
+  assert.equal(service.voiceApproval, undefined)
+})
+
+test('parallel voice requests stay separate and protected actions still go to DSH', async t => {
+  const { voiceApprovals } = await import('../lib/voice-approval.mjs')
+  const { agent, directory } = await harness(t)
+  const ac = new AbortController()
+  const prompts = []
+  const bridge = voiceApprovals({
+    agent, directory, conversation: 'active', inTurn: () => true, signal: ac.signal,
+    onApproval: (_pending, request) => { if (request) prompts.push(request) },
+  })
+  t.after(bridge.dispose)
+  let serial = 0
+  async function invoke(name, args, kind = 'allow') {
+    const callId = String(++serial)
+    const exec = { name, agent, callId, signal: ac.signal, arguments: args }
+    const gate = await bridge.gate(exec, async () => ({ kind }))
+    if (gate.kind !== 'ask') return gate.kind
+    return bridge.respond({ agent, toolName: name, callId, reason: gate.reason, signal: ac.signal }, () => 'manual')
+  }
+  assert.equal(await invoke('bash', {}), 'manual')
+  assert.equal(await invoke('read_image', { file_path: '/tmp/other.png' }), 'manual')
+  assert.equal(await invoke('skill', { name: 'doubao-image' }, 'ask'), 'manual')
+  assert.equal(await invoke('knowwhale', { action: 'status' }, 'deny'), 'deny')
+  const first = invoke('skill', { name: 'doubao-image' })
+  const second = invoke('knowwhale', { action: 'doubao_image', image_op: 'list' })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(prompts.length, 1)
+  prompts[0].finish('reject')
+  assert.equal(await first, 'rejected')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(prompts.length, 2)
+  assert.notEqual(prompts[0].id, prompts[1].id)
+  prompts[0].finish('allow')
+  ac.abort()
+  assert.equal(await second, 'cancelled')
+})

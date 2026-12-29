@@ -457,3 +457,74 @@ test('a full utterance supersedes an in-flight Apple wake check', async () => {
   assert.deepEqual(spoken, ['回答1'])
   session.stop()
 })
+
+function approvalFixture(t, lines, overrides) {
+  const { session, ...rest } = fixture(lines, overrides)
+  const decisions = []
+  session.config.key = 'model'
+  session.config.request = async (purpose, model, payload) => {
+    assert.equal(purpose, 'voiceApproval')
+    assert.equal(model, 'model')
+    decisions.push(payload)
+  }
+  session.conversation = 'current'
+  session.show('thinking', '画画')
+  t.after(() => session.stop())
+  const prompt = { id: 'one', conversation: 'current', line: '要生图吗？' }
+  return { session, decisions, prompt, ...rest }
+}
+
+test('spoken decisions require a standalone phrase and never become another question', async t => {
+  for (const text of ['确认吗', '不能确认', '我没说确认', '确认还是取消', '嗯', '好的', '请说确认或取消。']) {
+    assert.equal(voice.approvalAnswer(text), undefined)
+  }
+  for (const text of ['确 认。', '同意', '允许']) assert.equal(voice.approvalAnswer(text), 'allow')
+  const { session, decisions, prompt, spoken, questions } = approvalFixture(t, ['不能确认', '取消！'])
+  session.approval({ ...prompt, conversation: 'old' })
+  assert.equal(spoken.length, 0)
+  session.approval(prompt)
+  await session.receive(samples) // Playback cannot hear its own question.
+  assert.equal(session.phase, 'confirming')
+  await session.receive(samples)
+  assert.equal(session.phase, 'confirming')
+  assert.deepEqual(decisions, [])
+  await session.receive(samples)
+  session.approval(prompt)
+  assert.deepEqual(decisions, [{ id: 'one', conversation: 'current', answer: 'reject' }])
+  assert.equal(spoken.length, 1)
+  assert.equal(questions.length, 0)
+})
+
+test('silence, unclear answers and playback failure delegate to DSH without granting permission', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { session, decisions, prompt } = approvalFixture(t, ['随便', '我在想'])
+  session.approval(prompt)
+  await Promise.resolve()
+  t.mock.timers.tick(15000)
+  session.approval({ ...prompt, id: 'two' })
+  await Promise.resolve()
+  await session.receive(samples)
+  await session.receive(samples)
+  session.io.speak = async () => { throw Error('failed') }
+  session.approval({ ...prompt, id: 'three' })
+  await Promise.resolve()
+  assert.deepEqual(decisions.map(d => d.answer), ['manual', 'manual', 'manual'])
+  assert.equal(session.phase, 'approval')
+})
+
+test('a late spoken yes after withdrawal or shutdown cannot authorize another request', async t => {
+  const late = Promise.withResolvers()
+  const { session, decisions, prompt } = approvalFixture(t, [], { transcribe: () => late.promise })
+  session.approval(prompt)
+  await Promise.resolve()
+  const first = session.receive(samples)
+  session.approval(false)
+  session.approval({ ...prompt, id: 'new' })
+  await Promise.resolve()
+  const second = session.receive(samples)
+  session.stop()
+  late.resolve('确认')
+  await Promise.all([first, second])
+  assert.deepEqual(decisions, [])
+  assert.equal(session.phase, 'off')
+})
